@@ -3,12 +3,15 @@
 The unknowns are the node voltages, then one current for every branch whose
 current cannot be written in terms of voltages (voltage sources, inductors).
 The equations are ``(G + jw C + D(w)) x = b``, where D holds the terms delayed
-by transmission lines. Row and column ``GROUND`` are dropped.
+by transmission lines. At DC the nonlinear devices make them ``G x + i(x) = b``,
+solved by Newton iteration in :mod:`dc`; their slopes at that point then join
+G and C for the AC solution. Row and column ``GROUND`` are dropped.
 """
 
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.sparse import csc_matrix
@@ -17,6 +20,16 @@ from scipy.sparse.linalg import MatrixRankWarning, splu
 from .errors import SimulationError
 
 GROUND = -1
+
+
+@dataclass
+class Port:
+    refdes: str
+    number: str
+    z0: float
+    plus: int
+    minus: int
+    row: int  # the row whose right-hand side is the source behind the port's impedance
 
 
 class System:
@@ -28,7 +41,12 @@ class System:
         self._g: list[tuple[int, int, float]] = []
         self._c: list[tuple[int, int, float]] = []
         self._d: list[tuple[int, int, float, float]] = []
-        self._b: dict[int, complex] = {}
+        self._b: dict[int, complex] = {}  # AC sources
+        self._dc: dict[int, float] = {}  # DC sources
+        self._internal: dict[int, str] = {}  # row -> name of a node inside a device
+        self.devices: list = []  # nonlinear devices, see semiconductors.py
+        self.ports: list[Port] = []
+        self.models = None  # a ModelLibrary, for the parts that name a model
 
     @property
     def size(self) -> int:
@@ -44,6 +62,21 @@ class System:
 
     def branch_row(self, name: str) -> int:
         return len(self.nets) + self.branches.index(name)
+
+    def internal(self, name: str) -> int:
+        """Add a node inside a device, such as the junction behind a series resistance."""
+        row = self.branch(name)
+        self._internal[row] = name
+        return row
+
+    @property
+    def internal_rows(self) -> list[int]:
+        return list(self._internal)
+
+    def currents(self) -> dict[str, int]:
+        """Branch currents by name, with their rows."""
+        start = len(self.nets)
+        return {name: start + i for i, name in enumerate(self.branches) if start + i not in self._internal}
 
     # -- stamps ----------------------------------------------------------------
     def add_g(self, row: int, col: int, value: float) -> None:
@@ -63,6 +96,21 @@ class System:
         if row != GROUND:
             self._b[row] = self._b.get(row, 0) + value
 
+    def add_dc(self, row: int, value: float) -> None:
+        if row != GROUND:
+            self._dc[row] = self._dc.get(row, 0.0) + value
+
+    def add_conductance(self, a: int, b: int, siemens: float) -> None:
+        for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            self.add_g(row, col, sign * siemens)
+
+    def add_matrix(self, add, nodes: list[int], values: np.ndarray) -> None:
+        """Stamp a device's matrix with ``add``, which is :meth:`add_g` or :meth:`add_c`."""
+        for i, row in enumerate(nodes):
+            for j, col in enumerate(nodes):
+                if values[i, j]:
+                    add(row, col, values[i, j])
+
     def add_branch_kcl(self, branch: int, a: int, b: int) -> None:
         """The branch current leaves node ``a`` and enters node ``b``; its row starts as V(a) - V(b)."""
         for node, sign in ((a, 1.0), (b, -1.0)):
@@ -70,8 +118,21 @@ class System:
             self.add_g(branch, node, sign)
 
     # -- solving ---------------------------------------------------------------
-    def solve(self, freqs: np.ndarray) -> np.ndarray:
-        """Solve at each frequency in Hz. Returns an array of shape (frequencies, unknowns)."""
+    def dc_equations(self) -> tuple[csc_matrix, np.ndarray]:
+        """The linear part at DC: capacitors open, inductors shorted, lines without delay."""
+        entries = self._g + [(r, c, v) for r, c, v, _t in self._d]
+        rows, cols, vals = np.array(entries, float).reshape(-1, 3).T
+        b = np.zeros(self.size)
+        for row, value in self._dc.items():
+            b[row] = value
+        return csc_matrix((vals, (rows.astype(int), cols.astype(int))), shape=(self.size, self.size)), b
+
+    def solve(self, freqs: np.ndarray, extra: np.ndarray | None = None) -> np.ndarray:
+        """Solve at each frequency in Hz. Returns an array of shape (frequencies, unknowns, cases).
+
+        Case 0 has the circuit's AC sources. ``extra`` adds a case for each of
+        its columns, which is a right-hand side of its own.
+        """
         entries = [(r, c, g, 0.0, 0.0, 0.0) for r, c, g in self._g]
         entries += [(r, c, 0.0, v, 0.0, 0.0) for r, c, v in self._c]
         entries += [(r, c, 0.0, 0.0, v, t) for r, c, v, t in self._d]
@@ -80,7 +141,8 @@ class System:
         b = np.zeros(self.size, complex)
         for row, value in self._b.items():
             b[row] = value
-        out = np.empty((len(freqs), self.size), complex)
+        b = b[:, None] if extra is None else np.column_stack([b, extra])
+        out = np.empty((len(freqs), *b.shape), complex)
         for k, f in enumerate(freqs):
             jw = 2j * np.pi * f
             matrix = csc_matrix((g + jw * c + d * np.exp(-jw * t), where), shape=(self.size, self.size))

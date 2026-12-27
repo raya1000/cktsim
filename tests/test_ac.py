@@ -71,7 +71,7 @@ def test_bad_ac_lines(text):
 
 
 @pytest.mark.parametrize("rows, words", [
-    ([("npn", "Q1", ["a", "b", "0"], {})], "Q1"),
+    ([("msubstrate", "Subst1", [], {})], "Subst1"),
     ([("vsin", "V1", ["in", "0"], {}), ("resistor", "R1", ["x", "y"], {})], "x, y"),
     ([("vsin", "V1", ["in", "0"], {}), ("vsin", "V2", ["in", "0"], {})], "no unique solution"),
     ([("vsin", "V1", ["in", "q"], {})], "no ground"),

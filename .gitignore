@@ -4,4 +4,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 build/
-dist/
+dist/*
+!dist/cktsim_app.py
