@@ -56,6 +56,10 @@ def test_rlc_matches_ngspice(make, tmp_path):
 def test_sweep_points():
     assert len(parse_ac(".op\n.AC dec 10 1 1k").frequencies()) == 31
     assert len(parse_ac(".ac oct 3 1k 8k").frequencies()) == 10
+    uneven = parse_ac(".ac dec 23 10Meg 3G").frequencies()
+    assert len(uneven) == 57 and uneven[-1] == pytest.approx(3e9)
+    assert len(parse_ac(".ac dec 1 100 200").frequencies()) == 2
+    assert len(parse_ac(".ac dec 10 1k 1k").frequencies()) == 1
     np.testing.assert_allclose(parse_ac(".ac lin 3 0 2").frequencies(), [0, 1, 2])
 
 
