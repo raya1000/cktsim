@@ -4,12 +4,14 @@ import pytest
 from schemcap.core.netlist import Circuit, Element, Net
 from schemcap.core.symbols import load_builtin_library
 
+from cktsim.library import add_symbols
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(scope="session")
 def lib():
-    return load_builtin_library()
+    return add_symbols(load_builtin_library())
 
 
 @pytest.fixture

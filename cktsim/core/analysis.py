@@ -9,7 +9,7 @@ import numpy as np
 from schemcap.core.netlist import GROUND, Circuit
 from schemcap.core.values import parse_value
 
-from .devices import STAMPS, part_type
+from .devices import PARTS, couple_inductors, part_type
 from .errors import SimulationError
 from .mna import System
 
@@ -26,16 +26,19 @@ class ACSweep:
     def frequencies(self) -> np.ndarray:
         if self.kind == "lin":
             return np.linspace(self.start, self.stop, self.points)
+        # as ngspice does: when the range is not a whole number of steps, stretch them to end on the stop frequency
         base = 10.0 if self.kind == "dec" else 2.0
         steps = math.floor(self.points * math.log(self.stop / self.start, base) + 1e-9)
-        return self.start * base ** (np.arange(steps + 1) / self.points)
+        if self.stop > self.start:
+            steps = max(steps, 1)
+        return np.geomspace(self.start, self.stop, steps + 1)
 
 
 @dataclass
 class ACResult:
     freqs: np.ndarray
     voltages: dict[str, np.ndarray]  # net name -> complex phasor at each frequency
-    currents: dict[str, np.ndarray]  # refdes -> complex current into its first pin
+    currents: dict[str, np.ndarray]  # branch name (a refdes, or a refdes and a pin) -> complex current into that pin
 
 
 def parse_ac(directives: str) -> ACSweep:
@@ -62,25 +65,40 @@ def parse_ac(directives: str) -> ACSweep:
 
 
 def _check_supported(circuit: Circuit) -> None:
-    unknown = [f"{e.refdes} ({part_type(e)})" for e in circuit.elements if part_type(e) not in STAMPS]
+    unknown = [f"{e.refdes} ({part_type(e)})" for e in circuit.elements if part_type(e) not in PARTS]
     if unknown:
         raise SimulationError("These parts are not supported yet: " + ", ".join(unknown))
 
 
 def _check_grounded(circuit: Circuit) -> None:
-    """Every net with a part on it needs some path to ground, or its voltage is undefined."""
+    """Every net with a part on it needs some path to ground, or its voltage is undefined.
+
+    Each part type says which of its pins it ties together. A group of nets
+    driven only by controlled current sources can still have a definite
+    voltage (a gyrator does this), so those are left to the solver to judge.
+    """
     if GROUND not in circuit.nets:
         raise SimulationError("The circuit has no ground symbol.")
-    links = [{net for _n, _name, net in e.pins} for e in circuit.elements
-             if part_type(e) != "idc"]  # an ideal current source does not fix a voltage
-    reached, grew = {GROUND}, True
-    while grew:
-        grew = False
-        for link in links:
-            if link & reached and not link <= reached:
-                reached |= link
-                grew = True
-    floating = sorted({net for e in circuit.elements for _n, _name, net in e.pins} - reached)
+    group: dict[str, str] = {}
+
+    def find(net: str) -> str:
+        while group.setdefault(net, net) != net:
+            net = group[net]
+        return net
+
+    current_driven = set()
+    for el in circuit.elements:
+        nets = [net for _n, _name, net in sorted(el.pins)]
+        for net in nets:
+            find(net)
+        for tie in PARTS[part_type(el)].ties:
+            first, *rest = (GROUND if pin == 0 else nets[pin - 1] for pin in tie)
+            for other in rest:
+                group[find(other)] = find(first)
+        if part_type(el) in ("vccs", "cccs"):
+            current_driven.update(nets[:2])
+    settled = {find(GROUND)} | {find(net) for net in current_driven}
+    floating = sorted(net for net in group if find(net) not in settled)
     if floating:
         raise SimulationError("These nets have no path to ground: " + ", ".join(floating))
 
@@ -92,7 +110,8 @@ def run_ac(circuit: Circuit, sweep: ACSweep | None = None) -> ACResult:
     used = sorted({net for e in circuit.elements for _n, _name, net in e.pins})
     system = System(used, GROUND)
     for el in circuit.elements:
-        STAMPS[part_type(el)](el, system)
+        PARTS[part_type(el)].stamp(el, system)
+    couple_inductors(circuit.elements, system)
     freqs = sweep.frequencies()
     x = system.solve(freqs)
     n = len(system.nets)

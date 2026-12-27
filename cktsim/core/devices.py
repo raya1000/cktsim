@@ -1,26 +1,40 @@
 """What each schemcap part type adds to the equations.
 
-To support a new part, write a stamp function and register it under the
-part's type name (the ``type`` in schemcap's circuit-format.md).
+To support a new part, write a stamp function and register it with
+:func:`part` under the part's type name (the ``type`` in schemcap's
+circuit-format.md). ``ties`` lists the groups of pins, by number, whose
+voltages the part ties to each other; 0 means ground. It is used to find nets
+with no path to ground.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
+from dataclasses import dataclass
+from itertools import combinations
 
+import numpy as np
 from schemcap.core.netlist import Element
 from schemcap.core.values import parse_value
 
 from .errors import SimulationError
-from .mna import System
-
-STAMPS: dict[str, Callable[[Element, System], None]] = {}
+from .mna import GROUND, System
 
 
-def stamps(*types: str):
+@dataclass(frozen=True)
+class Part:
+    stamp: Callable[[Element, System], None]
+    ties: tuple[tuple[int, ...], ...]
+
+
+PARTS: dict[str, Part] = {}
+
+
+def part(*types: str, ties: tuple[tuple[int, ...], ...] = ((1, 2),)):
     def register(fn):
         for t in types:
-            STAMPS[t] = fn
+            PARTS[t] = Part(fn, ties)
         return fn
     return register
 
@@ -39,47 +53,295 @@ def number(el: Element, key: str, default: float | None = None) -> float:
     return value
 
 
+def positive(el: Element, key: str) -> float:
+    value = number(el, key)
+    if value <= 0:
+        raise SimulationError(f"{el.refdes}: {key} must be greater than zero.")
+    return value
+
+
 def nodes(el: Element, system: System) -> list[int]:
     return [system.node(net) for _num, _name, net in sorted(el.pins)]
 
 
-@stamps("resistor")
+# -- building blocks -------------------------------------------------------------
+def _pair(add, a: int, b: int, value: float) -> None:
+    for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+        add(row, col, sign * value)
+
+
+def _resistance(s: System, el: Element, a: int, b: int, ohms: float) -> None:
+    if ohms == 0:
+        raise SimulationError(f"{el.refdes}: a resistance is zero. Use a wire instead.")
+    _pair(s.add_g, a, b, 1 / ohms)
+
+
+def _voltage(s: System, name: str, a: int, b: int, ac: float = 0.0) -> int:
+    """V(a) - V(b) = ac. Returns the branch, for adding control terms to its row."""
+    i = s.branch(name)
+    s.add_branch_kcl(i, a, b)
+    s.add_b(i, ac)
+    return i
+
+
+def _inductance(s: System, name: str, a: int, b: int, henries: float) -> int:
+    i = _voltage(s, name, a, b)
+    s.add_c(i, i, -henries)  # V(a) - V(b) - jwL I = 0
+    return i
+
+
+def _mutual(s: System, i: int, j: int, henries: float) -> None:
+    s.add_c(i, j, -henries)
+    s.add_c(j, i, -henries)
+
+
+# -- basic parts -----------------------------------------------------------------
+@part("resistor")
 def resistor(el: Element, s: System) -> None:
-    a, b = nodes(el, s)
-    r = number(el, "value")
-    if r == 0:
-        raise SimulationError(f"{el.refdes}: the resistance is zero. Use a wire instead.")
-    for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
-        s.add_g(row, col, sign / r)
+    _resistance(s, el, *nodes(el, s), number(el, "value"))
 
 
-@stamps("capacitor", "capacitor_pol")
+@part("capacitor", "capacitor_pol")
 def capacitor(el: Element, s: System) -> None:
-    a, b = nodes(el, s)
-    c = number(el, "value")
-    for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
-        s.add_c(row, col, sign * c)
+    _pair(s.add_c, *nodes(el, s), number(el, "value"))
 
 
-@stamps("inductor")
+@part("inductor")
 def inductor(el: Element, s: System) -> None:
+    _inductance(s, el.refdes, *nodes(el, s), number(el, "value"))
+
+
+@part("potentiometer", ties=((1, 2, 3),))
+def potentiometer(el: Element, s: System) -> None:
+    top, bottom, wiper = nodes(el, s)
+    # a wiper at the end of its travel is a zero-ohm half, so allow it as a short
+    for name, a, b, key in (("top", top, wiper, "r_top"), ("bottom", wiper, bottom, "r_bottom")):
+        ohms = number(el, key)
+        if ohms == 0:
+            _voltage(s, f"{el.refdes} {name}", a, b)
+        else:
+            _resistance(s, el, a, b, ohms)
+
+
+@part("switch")
+def switch(el: Element, s: System) -> None:
+    _resistance(s, el, *nodes(el, s), number(el, "roff" if el.props.get("state") == "open" else "ron"))
+
+
+@part("crystal")
+def crystal(el: Element, s: System) -> None:
+    """Rm, Lm and Cm in series, with Cp across them."""
     a, b = nodes(el, s)
-    i = s.branch(el.refdes)
-    s.add_branch_kcl(i, a, b)
-    s.add_c(i, i, -number(el, "value"))  # V(a) - V(b) - jwL I = 0
+    _pair(s.add_c, a, b, number(el, "cp"))
+    i = _inductance(s, el.refdes, a, b, positive(el, "lm"))
+    s.add_g(i, i, -number(el, "rm"))
+    # the voltage v across Cm is an extra unknown: I = jw Cm v
+    v = s.branch(f"{el.refdes} motional voltage")
+    s.add_g(i, v, -1.0)
+    s.add_g(v, i, 1.0)
+    s.add_c(v, v, -positive(el, "cm"))
 
 
-@stamps("vdc", "vsin", "vpulse", "vpwl")
+# -- sources ---------------------------------------------------------------------
+@part("vdc", "vsin", "vpulse", "vpwl")
 def voltage_source(el: Element, s: System) -> None:
-    a, b = nodes(el, s)
-    i = s.branch(el.refdes)
-    s.add_branch_kcl(i, a, b)
-    s.add_b(i, number(el, "ac", 0.0))
+    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0))
 
 
-@stamps("idc")
+@part("idc", ties=())  # an ideal current source does not fix a voltage
 def current_source(el: Element, s: System) -> None:
     a, b = nodes(el, s)  # current flows from pin 1 through the source to pin 2, as in SPICE
     value = number(el, "ac", 0.0)
     s.add_b(a, -value)
     s.add_b(b, value)
+
+
+@part("rfport")
+def rf_port(el: Element, s: System) -> None:
+    """A source with the port's AC magnitude behind the port impedance."""
+    i = _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0))
+    s.add_g(i, i, -positive(el, "z0"))
+
+
+@part("vcvs")
+def vcvs(el: Element, s: System) -> None:
+    a, b, ca, cb = nodes(el, s)
+    gain = number(el, "gain")
+    i = _voltage(s, el.refdes, a, b)
+    s.add_g(i, ca, -gain)
+    s.add_g(i, cb, gain)
+
+
+@part("vccs", ties=())
+def vccs(el: Element, s: System) -> None:
+    a, b, ca, cb = nodes(el, s)
+    gm = number(el, "gm")
+    for row, col, sign in ((a, ca, 1), (a, cb, -1), (b, ca, -1), (b, cb, 1)):
+        s.add_g(row, col, sign * gm)
+
+
+@part("ccvs", ties=((1, 2), (3, 4)))
+def ccvs(el: Element, s: System) -> None:
+    a, b, ca, cb = nodes(el, s)
+    control = _voltage(s, f"{el.refdes} control", ca, cb)
+    i = _voltage(s, el.refdes, a, b)
+    s.add_g(i, control, -number(el, "transres"))
+
+
+@part("cccs", ties=((3, 4),))
+def cccs(el: Element, s: System) -> None:
+    a, b, ca, cb = nodes(el, s)
+    control = _voltage(s, f"{el.refdes} control", ca, cb)
+    gain = number(el, "gain")
+    s.add_g(a, control, gain)
+    s.add_g(b, control, -gain)
+
+
+@part("opamp", ties=((3, 0),))
+def opamp(el: Element, s: System) -> None:
+    plus, minus, out = nodes(el, s)
+    gain = number(el, "gain")
+    i = _voltage(s, el.refdes, out, GROUND)
+    s.add_g(i, plus, -gain)
+    s.add_g(i, minus, gain)
+
+
+@part("opamp_diff", ties=((3, 4, 0),))
+def opamp_diff(el: Element, s: System) -> None:
+    """Each output moves by half the gain, in opposite directions, about the DC common-mode level."""
+    plus, minus, out_p, out_n = nodes(el, s)
+    half = number(el, "gain") / 2
+    for name, out, gain in (("out+", out_p, half), ("out-", out_n, -half)):
+        i = _voltage(s, f"{el.refdes} {name}", out, GROUND)
+        s.add_g(i, plus, -gain)
+        s.add_g(i, minus, gain)
+
+
+# -- transformers and coupled inductors --------------------------------------------
+@part("transformer", ties=((1, 2), (3, 4)))
+def transformer(el: Element, s: System) -> None:
+    p1, p2, s1, s2 = nodes(el, s)
+    lp, ls, k = positive(el, "lp"), positive(el, "ls"), number(el, "k")
+    if abs(k) > 1:
+        raise SimulationError(f"{el.refdes}: the coupling factor must be between -1 and 1.")
+    _mutual(s, _inductance(s, f"{el.refdes} primary", p1, p2, lp),
+            _inductance(s, f"{el.refdes} secondary", s1, s2, ls), k * math.sqrt(lp * ls))
+
+
+@part("ideal_xfmr", ties=((1, 2), (3, 4)))
+def ideal_transformer(el: Element, s: System) -> None:
+    """V(secondary) = n V(primary); I(primary) = -n I(secondary)."""
+    p1, p2, s1, s2 = nodes(el, s)
+    n = number(el, "n")
+    i = _voltage(s, f"{el.refdes} secondary", s1, s2)
+    s.add_g(i, p1, -n)
+    s.add_g(i, p2, n)
+    s.add_g(p1, i, -n)
+    s.add_g(p2, i, n)
+
+
+@part("coupling", ties=())
+def coupling(_el: Element, _s: System) -> None:
+    """Has no pins; :func:`couple_inductors` adds it once every inductor is in place."""
+
+
+def couple_inductors(elements: list[Element], s: System) -> None:
+    coils = {e.refdes.upper(): e for e in elements if part_type(e) == "inductor"}
+    factors: dict[tuple[str, str], float] = {}
+    for el in elements:
+        if part_type(el) != "coupling":
+            continue
+        names = el.props.get("inductors", "").replace(",", " ").upper().split()
+        missing = [n for n in names if n not in coils]
+        if missing:
+            raise SimulationError(f"{el.refdes}: there is no inductor called {', '.join(missing)}.")
+        if len(names) < 2 or len(set(names)) < len(names):
+            raise SimulationError(f"{el.refdes}: name two or more different inductors, such as: L1 L2")
+        k = number(el, "k")
+        for a, b in combinations(sorted(names), 2):
+            if (a, b) in factors:
+                raise SimulationError(f"{el.refdes}: {a} and {b} are already coupled by another part.")
+            factors[a, b] = k
+    if not factors:
+        return
+    used = sorted({n for pair in factors for n in pair})
+    matrix = np.eye(len(used))
+    for (a, b), k in factors.items():
+        i, j = used.index(a), used.index(b)
+        matrix[i, j] = matrix[j, i] = k
+    # otherwise the coils could deliver more energy than was put in
+    if np.linalg.eigvalsh(matrix)[0] < -1e-9:
+        raise SimulationError(f"No real set of coils can have these coupling factors between {', '.join(used)}. "
+                              "Each must be between -1 and 1, and coils that both couple tightly to a third "
+                              "must also couple to each other.")
+    for (a, b), k in factors.items():
+        m = k * math.sqrt(positive(coils[a], "value") * positive(coils[b], "value"))
+        _mutual(s, s.branch_row(coils[a].refdes), s.branch_row(coils[b].refdes), m)
+
+
+# -- transmission lines ------------------------------------------------------------
+def _arrives(s: System, row: int, here, there, z0: float, delay: float) -> None:
+    """V - z0 I at one end equals V + z0 I at the other end, ``delay`` earlier.
+
+    Each end is (voltage terms, current terms), as (unknown, factor) pairs.
+    """
+    (v, i), (v_far, i_far) = here, there
+    for col, factor in v:
+        s.add_g(row, col, factor)
+    for col, factor in i:
+        s.add_g(row, col, -z0 * factor)
+    for col, factor in v_far:
+        s.add_delayed(row, col, -factor, delay)
+    for col, factor in i_far:
+        s.add_delayed(row, col, -z0 * factor, delay)
+
+
+def _port_current(s: System, name: str, a: int, b: int) -> int:
+    """A current unknown entering at ``a`` and leaving at ``b``; its row is still empty."""
+    i = s.branch(name)
+    s.add_g(a, i, 1.0)
+    s.add_g(b, i, -1.0)
+    return i
+
+
+@part("tline", ties=((1, 2), (3, 4)))
+def transmission_line(el: Element, s: System) -> None:
+    a, a_ref, b, b_ref = nodes(el, s)
+    z0, delay = positive(el, "z0"), number(el, "td")
+    i, j = _port_current(s, f"{el.refdes} in", a, a_ref), _port_current(s, f"{el.refdes} out", b, b_ref)
+    near = [(a, 1.0), (a_ref, -1.0)], [(i, 1.0)]
+    far = [(b, 1.0), (b_ref, -1.0)], [(j, 1.0)]
+    _arrives(s, i, near, far, z0, delay)
+    _arrives(s, j, far, near, z0, delay)
+
+
+def _stub(el: Element, s: System, reflection: float) -> None:
+    """The wave returns after two trips, reflected by an open (+1) or a short (-1)."""
+    (a,) = nodes(el, s)
+    z0, delay = positive(el, "z0"), 2 * number(el, "td")
+    i = _port_current(s, el.refdes, a, GROUND)
+    _arrives(s, i, ([(a, 1.0)], [(i, 1.0)]), ([(a, reflection)], [(i, reflection)]), z0, delay)
+
+
+@part("stub_open", ties=((1, 0),))
+def stub_open(el: Element, s: System) -> None:
+    _stub(el, s, 1.0)
+
+
+@part("stub_short", ties=((1, 0),))
+def stub_short(el: Element, s: System) -> None:
+    _stub(el, s, -1.0)
+
+
+@part("coupled_lines", ties=((1, 2, 3, 4, 0),))
+def coupled_lines(el: Element, s: System) -> None:
+    """Lines 1-2 and 3-4 over a common ground, as an even and an odd mode with equal delay."""
+    pins = nodes(el, s)
+    delay = number(el, "length") / 360 / positive(el, "freq")
+    i1, i2, i3, i4 = (_port_current(s, f"{el.refdes} pin {n}", node, GROUND) for n, node in enumerate(pins, 1))
+    p1, p2, p3, p4 = pins
+    for sign, z0, row_near, row_far in ((1.0, positive(el, "z0e"), i1, i2), (-1.0, positive(el, "z0o"), i3, i4)):
+        near = [(p1, 1.0), (p3, sign)], [(i1, 1.0), (i3, sign)]
+        far = [(p2, 1.0), (p4, sign)], [(i2, 1.0), (i4, sign)]
+        _arrives(s, row_near, near, far, z0, delay)
+        _arrives(s, row_far, far, near, z0, delay)

@@ -31,6 +31,9 @@ version = { attr = "cktsim.__version__" }
 [tool.setuptools.packages.find]
 include = ["cktsim*"]
 
+[tool.setuptools.package-data]
+cktsim = ["library/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
