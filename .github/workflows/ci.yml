@@ -24,3 +24,5 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+      - name: The committed one-file app matches the package
+        run: python tools/build_single_file.py --check

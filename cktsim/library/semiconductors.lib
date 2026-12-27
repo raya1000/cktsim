@@ -1,0 +1,25 @@
+* Default models for the part names that schemcap's symbols start with.
+*
+* These are approximate. The values were chosen for this project to land near
+* typical datasheet figures (forward voltage, current gain, transition
+* frequency, capacitance); they are not the makers' models. For design work,
+* list the maker's model file under Model files: it takes precedence.
+
+.model 1N4148 D(IS=4n N=1.9 RS=0.6 CJO=2p VJ=0.7 M=0.3 TT=6n BV=100 IBV=100u)
+.model 1N4007 D(IS=5n N=1.8 RS=0.04 CJO=30p VJ=0.7 M=0.4 TT=4u BV=1000 IBV=5u)
+.model 1N4733A D(IS=1n N=1.5 RS=2 CJO=500p VJ=0.75 M=0.35 TT=50n BV=5 IBV=49m NBV=5)
+.model LED_RED D(IS=4e-17 N=2 RS=5 CJO=30p VJ=1.5 M=0.4 TT=50n BV=5 IBV=10u)
+.model BB131 D(IS=1f N=1.05 RS=3 CJO=18.6p VJ=0.7 M=0.816 BV=32 IBV=10u)
+.model BAP64 D(IS=1.15e-13 N=1.3 RS=0.8 CJO=0.52p VJ=0.5 M=0.3 TT=1.55u BV=175 IBV=10u)
+
+.model 2N3904 NPN(IS=15f BF=220 VAF=100 IKF=80m ISE=15f NE=1.5 BR=4 VAR=20 RB=10 RC=1 RE=0.2
++ CJE=6p VJE=0.75 MJE=0.33 CJC=5p VJC=0.75 MJC=0.33 TF=400p TR=200n)
+.model 2N3906 PNP(IS=15f BF=200 VAF=50 IKF=80m ISE=15f NE=1.5 BR=4 VAR=20 RB=10 RC=1 RE=0.2
++ CJE=8p VJE=0.75 MJE=0.33 CJC=7p VJC=0.75 MJC=0.33 TF=500p TR=200n)
+
+* The MOSFET values are for the SPICE default size, W = L = 100 um
+.model 2N7000 NMOS(LEVEL=1 VTO=2.1 KP=0.25 LAMBDA=0.01 RD=0.7 RS=0.1 CGSO=160n CGDO=40n CBD=30p PB=0.8)
+.model BS250 PMOS(LEVEL=1 VTO=-2.3 KP=56m LAMBDA=0.01 RD=5 RS=0.2 CGSO=150n CGDO=40n CBD=40p PB=0.8)
+
+.model 2N5457 NJF(VTO=-2 BETA=0.75m LAMBDA=5m CGS=3p CGD=1.5p PB=0.8 IS=10f RD=10 RS=10)
+.model 2N5460 PJF(VTO=-2.5 BETA=0.4m LAMBDA=5m CGS=4p CGD=1p PB=0.8 IS=10f RD=10 RS=10)

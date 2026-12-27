@@ -32,15 +32,17 @@ version = { attr = "cktsim.__version__" }
 include = ["cktsim*"]
 
 [tool.setuptools.package-data]
-cktsim = ["library/*.json"]
+cktsim = ["library/*.json", "library/*.lib"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests", "tools"]
 qt_api = "pyside6"
 
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+extend-exclude = ["dist"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]

@@ -1,0 +1,412 @@
+"""Diodes, bipolar transistors, MOSFETs and JFETs: the standard SPICE equations at 27 C.
+
+A device is described by its control voltages ``u`` (such as Vbe and Vbc) and
+by functions of ``u`` that give the current into, and the charge on, each of
+its nodes. ``control`` is the matrix that turns node voltages into ``u``.
+
+Slopes come from complex-step differentiation: evaluating a formula at
+``u + jh`` gives its exact derivative as the imaginary part over ``h``. So the
+formulas are written once, with no hand-made derivatives to get wrong. The
+one rule is to branch on real parts, never on complex values.
+"""
+
+from __future__ import annotations
+
+import cmath
+import math
+
+import numpy as np
+
+from .mna import GROUND, System
+from .models import Model
+
+VT = 1.38064852e-23 * 300.15 / 1.6021766208e-19  # kT/q at 27 C
+GMIN = 1e-12  # across every junction, as in SPICE
+EPS0 = 8.854187817e-12
+_STEP = 1e-30
+
+
+def _exp(x):
+    """exp that continues as a straight line above e^80, so a bad guess cannot overflow."""
+    return cmath.exp(x) if x.real < 80 else math.exp(80) * (1 + x - 80)
+
+
+def _junction_current(v, i_sat: float, nvt: float):
+    if v.real >= -3 * nvt:
+        return i_sat * (_exp(v / nvt) - 1)
+    return -i_sat * (1 + (3 * nvt / (v * math.e)) ** 3)
+
+
+def _junction_charge(v, c0: float, vj: float, m: float, fc: float):
+    if c0 == 0:
+        return 0.0
+    if v.real < fc * vj:
+        return c0 * vj * (1 - (1 - v / vj) ** (1 - m)) / (1 - m)
+    f1 = vj * (1 - (1 - fc) ** (1 - m)) / (1 - m)
+    f2, f3 = (1 - fc) ** (1 + m), 1 - fc * (1 + m)
+    return c0 * (f1 + (f3 * (v - fc * vj) + m / (2 * vj) * (v * v - (fc * vj) ** 2)) / f2)
+
+
+def _critical(i_sat: float, nvt: float) -> float:
+    return nvt * math.log(nvt / (math.sqrt(2) * i_sat))
+
+
+def _limit_junction(new: float, old: float, nvt: float, critical: float) -> float:
+    """SPICE's pnjlim: move along the diode's logarithm instead of its exponential."""
+    if new <= critical or abs(new - old) <= 2 * nvt:
+        return new
+    if old > 0:
+        arg = 1 + (new - old) / nvt
+        return old + nvt * math.log(arg) if arg > 0 else critical
+    return nvt * math.log(new / nvt)
+
+
+def _limit_step(new: float, old: float, most: float) -> float:
+    return old + max(-most, min(most, new - old))
+
+
+class Device:
+    refdes: str
+    nodes: list[int]
+    control: np.ndarray  # rows: control voltages, columns: nodes
+
+    def start(self) -> np.ndarray:
+        raise NotImplementedError
+
+    def currents(self, u) -> list:
+        raise NotImplementedError
+
+    def charges(self, u) -> list:
+        raise NotImplementedError
+
+    def limit(self, new: np.ndarray, old: np.ndarray) -> np.ndarray:
+        raise NotImplementedError
+
+    def bias(self, u: np.ndarray) -> dict[str, float]:
+        """What to show in the operating-point table."""
+        raise NotImplementedError
+
+    def controls(self, x: np.ndarray) -> np.ndarray:
+        return self.control @ np.array([0.0 if n == GROUND else x[n] for n in self.nodes])
+
+    def _slopes(self, fn, u: np.ndarray) -> np.ndarray:
+        out = np.zeros((len(self.nodes), len(u)))
+        for k in range(len(u)):
+            probe = [complex(v, _STEP if i == k else 0.0) for i, v in enumerate(u)]
+            out[:, k] = [complex(y).imag / _STEP for y in fn(probe)]
+        return out
+
+    def linearized(self, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Node currents at ``u``, and their slopes with respect to the control voltages."""
+        return (np.array([complex(y).real for y in self.currents([complex(v) for v in u])]),
+                self._slopes(self.currents, u))
+
+    def capacitance(self, u: np.ndarray) -> np.ndarray:
+        """Small-signal capacitance between nodes."""
+        return self._slopes(self.charges, u) @ self.control
+
+
+def _inside(s: System, refdes: str, outer: int, ohms: float, name: str) -> int:
+    """The node behind a series resistance, or the outer node when there is none."""
+    if ohms <= 0:
+        return outer
+    inner = s.internal(f"{refdes} {name}")
+    s.add_conductance(outer, inner, 1 / ohms)
+    return inner
+
+
+class Diode(Device):
+    def __init__(self, refdes: str, model: Model, s: System, anode: int, cathode: int):
+        g = model.get
+        self.refdes = refdes
+        self.i_sat, self.nvt = g("IS", 1e-14), g("N", 1.0) * VT
+        self.isr, self.nr_vt, self.ikf = g("ISR"), g("NR", 2.0) * VT, g("IKF")
+        self.cj, self.vj, self.m, self.fc = g("CJO"), g("VJ", 1.0), min(g("M", 0.5), 0.9), g("FC", 0.5)
+        self.tt = g("TT")
+        self.nbv_vt = g("NBV", g("N", 1.0)) * VT
+        self.bv = self._breakdown(g("BV"), g("IBV", 1e-3)) if g("BV") else None
+        self.nodes = [_inside(s, refdes, anode, g("RS"), "junction"), cathode]
+        self.control = np.array([[1.0, -1.0]])
+        self.critical = _critical(self.i_sat, self.nvt)
+
+    def _breakdown(self, bv: float, ibv: float) -> float:
+        """Shift BV so the exponential passes through (BV, IBV), as SPICE does."""
+        bv = abs(bv)
+        if ibv < self.i_sat * bv / VT:
+            return bv
+        x = bv - self.nbv_vt * math.log(1 + ibv / self.i_sat)
+        for _ in range(25):
+            x = bv - self.nbv_vt * math.log(ibv / self.i_sat + 1 - x / VT)
+        return x
+
+    def start(self):
+        return np.array([self.critical])
+
+    def _forward(self, v):
+        if self.bv is not None and v.real < -self.bv:
+            return -self.i_sat * _exp(-(self.bv + v) / self.nbv_vt)
+        i = _junction_current(v, self.i_sat, self.nvt)
+        if self.isr:
+            i += _junction_current(v, self.isr, self.nr_vt) * ((1 - v / self.vj) ** 2 + 0.005) ** (self.m / 2)
+        if self.ikf > 0 and i.real > 0:
+            i = i / (1 + cmath.sqrt(i / self.ikf))
+        return i
+
+    def currents(self, u):
+        i = self._forward(u[0]) + GMIN * u[0]
+        return [i, -i]
+
+    def charges(self, u):
+        q = self.tt * self._forward(u[0]) + _junction_charge(u[0], self.cj, self.vj, self.m, self.fc)
+        return [q, -q]
+
+    def limit(self, new, old):
+        v, was = new[0], old[0]
+        if self.bv is not None and v < min(0.0, -self.bv + 10 * self.nvt):
+            critical = _critical(self.i_sat, self.nbv_vt)
+            return np.array([-(_limit_junction(-(v + self.bv), -(was + self.bv), self.nbv_vt, critical) + self.bv)])
+        return np.array([_limit_junction(v, was, self.nvt, self.critical)])
+
+    def bias(self, u):
+        return {"I": self.currents([complex(u[0])])[0].real, "V": u[0]}
+
+
+class Bipolar(Device):
+    """Gummel-Poon. ``u`` = Vbe, Vbc, V(base terminal to collector), V(across the base resistance), V(substrate)."""
+
+    def __init__(self, refdes: str, model: Model, s: System, c: int, b: int, e: int):
+        g = model.get
+        self.refdes, self.sign = refdes, 1.0 if model.kind == "NPN" else -1.0
+        self.i_sat, self.bf, self.br = g("IS", 1e-16), g("BF", 100.0), g("BR", 1.0)
+        self.nf_vt, self.nr_vt = g("NF", 1.0) * VT, g("NR", 1.0) * VT
+        self.ise, self.ne_vt, self.isc, self.nc_vt = g("ISE"), g("NE", 1.5) * VT, g("ISC"), g("NC", 2.0) * VT
+        self.g_af, self.g_ar, self.g_kf, self.g_kr = (1 / g(k) if g(k) else 0.0 for k in ("VAF", "VAR", "IKF", "IKR"))
+        self.rb, self.irb = g("RB"), g("IRB")
+        self.rbm = g("RBM") or self.rb
+        self.cje, self.vje, self.mje = g("CJE"), g("VJE", 0.75), g("MJE", 0.33)
+        self.cjc, self.vjc, self.mjc, self.xcjc = g("CJC"), g("VJC", 0.75), g("MJC", 0.33), g("XCJC", 1.0)
+        self.cjs, self.vjs, self.mjs, self.fc = g("CJS"), g("VJS", 0.75), g("MJS"), g("FC", 0.5)
+        self.tf, self.xtf, self.vtf, self.itf, self.tr = g("TF"), g("XTF"), g("VTF"), g("ITF"), g("TR")
+        c1 = _inside(s, refdes, c, g("RC"), "collector")
+        e1 = _inside(s, refdes, e, g("RE"), "emitter")
+        b1 = s.internal(f"{refdes} base") if self.rb > 0 else b
+        self.nodes = [c1, b1, e1, b]
+        self.control = self.sign * np.array([[0, 1, -1, 0], [-1, 1, 0, 0], [-1, 0, 0, 1], [0, -1, 0, 1], [-1, 0, 0, 0.0]])
+        self.critical = _critical(self.i_sat, VT)
+
+    def start(self):
+        return np.array([self.critical, 0.0, 0.0, 0.0, 0.0])
+
+    def _transport(self, vbe, vbc):
+        """Forward and reverse junction currents, and the normalized base charge."""
+        ibe = _junction_current(vbe, self.i_sat, self.nf_vt) + GMIN * vbe
+        ibc = _junction_current(vbc, self.i_sat, self.nr_vt) + GMIN * vbc
+        q1 = 1 / (1 - vbc * self.g_af - vbe * self.g_ar)
+        arg = 1 + 4 * (self.g_kf * ibe + self.g_kr * ibc)
+        qb = q1 * (1 + (cmath.sqrt(arg) if arg.real > 0 else 0.0)) / 2
+        return ibe, ibc, qb
+
+    def _terminal(self, vbe, vbc):
+        ibe, ibc, qb = self._transport(vbe, vbc)
+        leak_c = _junction_current(vbc, self.isc, self.nc_vt) if self.isc else 0.0
+        leak_e = _junction_current(vbe, self.ise, self.ne_vt) if self.ise else 0.0
+        ic = (ibe - ibc) / qb - ibc / self.br - leak_c
+        ib = ibe / self.bf + leak_e + ibc / self.br + leak_c
+        return ic, ib, qb
+
+    def _base_resistance(self, ib: float, qb: float) -> float:
+        if not self.irb:
+            return self.rbm + (self.rb - self.rbm) / qb
+        a = max(ib / self.irb, 1e-9)
+        z = (-1 + math.sqrt(1 + 14.59025 * a)) / 2.4317 / math.sqrt(a)
+        return self.rbm + 3 * (self.rb - self.rbm) * (math.tan(z) - z) / z / math.tan(z) ** 2
+
+    def currents(self, u):
+        ic, ib, qb = self._terminal(u[0], u[1])
+        # the resistance is taken as constant for small signals, as SPICE does
+        i_rb = u[3] / self._base_resistance(ib.real, qb.real) if self.rb > 0 else 0.0
+        return [self.sign * i for i in (ic, ib - i_rb, -(ic + ib), i_rb)]
+
+    def charges(self, u):
+        vbe, vbc, vbx, _vrb, vsub = u
+        ibe, ibc, qb = self._transport(vbe, vbc)
+        if self.tf and vbe.real > 0:
+            extra = self.xtf
+            if self.xtf and self.vtf:
+                extra = extra * _exp(vbc / (1.44 * self.vtf))
+            if self.xtf and self.itf:
+                extra = extra * (ibe / (ibe + self.itf)) ** 2
+            ibe = ibe * (1 + extra) / qb
+        qe = self.tf * ibe + _junction_charge(vbe, self.cje, self.vje, self.mje, self.fc)
+        qc = self.tr * ibc + _junction_charge(vbc, self.cjc * self.xcjc, self.vjc, self.mjc, self.fc)
+        qx = _junction_charge(vbx, self.cjc * (1 - self.xcjc), self.vjc, self.mjc, self.fc)
+        qs = _junction_charge(vsub, self.cjs, self.vjs, self.mjs, 0.0)
+        return [self.sign * q for q in (-qc - qx - qs, qe + qc, -qe, qx)]
+
+    def limit(self, new, old):
+        out = np.array(new)
+        out[0] = _limit_junction(new[0], old[0], self.nf_vt, self.critical)
+        out[1] = _limit_junction(new[1], old[1], self.nr_vt, self.critical)
+        return out
+
+    def bias(self, u):
+        ic, ib, _qb = self._terminal(complex(u[0]), complex(u[1]))
+        return {"IC": self.sign * ic.real, "IB": self.sign * ib.real,
+                "VBE": self.sign * u[0], "VCE": self.sign * (u[0] - u[1])}
+
+
+class Mosfet(Device):
+    """SPICE level 1 with Meyer gate capacitances. ``u`` = Vgs, Vds, Vbs. The body is the source terminal."""
+
+    def __init__(self, refdes: str, model: Model, s: System, d: int, g_node: int, source: int):
+        g = model.get
+        self.refdes, self.sign = refdes, 1.0 if model.kind == "NMOS" else -1.0
+        width = length = 1e-4  # the SPICE defaults; schemcap's symbols have no W or L
+        length_eff = length - 2 * g("LD")
+        oxide = 3.9 * EPS0 / g("TOX") if g("TOX") else 0.0  # per area
+        kp = g("KP", g("UO", 600.0) * 1e-4 * oxide if oxide else 2e-5)
+        phi, gamma = g("PHI", 0.6), g("GAMMA")
+        if g("NSUB") and oxide:
+            doping = g("NSUB") * 1e6
+            phi = g("PHI", max(0.1, 2 * VT * math.log(doping / 1.45e16)))
+            gamma = g("GAMMA", math.sqrt(2 * 11.7 * EPS0 * 1.6021766208e-19 * doping) / oxide)
+        self.beta, self.lam, self.phi, self.gamma = kp * width / length_eff, g("LAMBDA"), phi, gamma
+        self.vbi = self.sign * g("VTO") - gamma * math.sqrt(phi)
+        self.i_sat, self.pb, self.fc = g("IS", 1e-14), g("PB", 0.8), g("FC", 0.5)
+        self.cbd, self.cbs = g("CBD"), g("CBS")
+        self.c_ox = oxide * width * length_eff
+        self.cgs, self.cgd, self.cgb = g("CGSO") * width, g("CGDO") * width, g("CGBO") * length_eff
+        self.nodes = [_inside(s, refdes, d, g("RD"), "drain"), g_node,
+                      _inside(s, refdes, source, g("RS"), "source"), source]
+        self.control = self.sign * np.array([[0, 1, -1, 0], [1, 0, -1, 0], [0, 0, -1, 1.0]])
+        self.critical = _critical(self.i_sat, VT)
+
+    def _threshold(self, vbs):
+        root = math.sqrt(self.phi)
+        if vbs.real <= 0:
+            bend = cmath.sqrt(self.phi - vbs)
+        else:
+            bend = root - vbs / (2 * root)
+            bend = bend if bend.real > 0 else 0.0
+        return self.vbi + self.gamma * bend
+
+    def start(self):
+        return np.array([self._threshold(0.0).real, 0.0, 0.0])
+
+    def _channel(self, vgs, vds, vbs):
+        if vds.real < 0:  # drain and source trade places
+            return -self._channel(vgs - vds, -vds, vbs - vds)
+        over = vgs - self._threshold(vbs)
+        if over.real <= 0:
+            return 0.0 * vds
+        beta = self.beta * (1 + self.lam * vds)
+        return beta * over**2 / 2 if over.real <= vds.real else beta * vds * (over - vds / 2)
+
+    def _bulk(self, v):
+        return self.i_sat * (_exp(v / VT) - 1) + GMIN * v
+
+    def currents(self, u):
+        vgs, vds, vbs = u
+        i_d, i_bs, i_bd = self._channel(vgs, vds, vbs), self._bulk(vbs), self._bulk(vbs - vds)
+        return [self.sign * i for i in (i_d - i_bd, 0.0, -i_d - i_bs, i_bs + i_bd)]
+
+    def charges(self, u):
+        """The two body junctions; the gate is in :meth:`capacitance`."""
+        q_bs = _junction_charge(u[2], self.cbs, self.pb, 0.5, self.fc)
+        q_bd = _junction_charge(u[2] - u[1], self.cbd, self.pb, 0.5, self.fc)
+        return [self.sign * q for q in (-q_bd, 0.0, -q_bs, q_bs + q_bd)]
+
+    def gate_capacitances(self, u) -> tuple[float, float, float]:
+        """Meyer's Cgs, Cgd and Cgb, with the overlaps."""
+        vgs, vds, vbs = u
+        if vds < 0:
+            cgd, cgs, cgb = self._meyer(vgs - vds, -vds, vbs - vds)
+        else:
+            cgs, cgd, cgb = self._meyer(vgs, vds, vbs)
+        return cgs + self.cgs, cgd + self.cgd, cgb + self.cgb
+
+    def _meyer(self, vgs, vds, vbs):
+        over = vgs - self._threshold(vbs).real
+        c, phi = self.c_ox, self.phi
+        cgs = cgd = cgb = 0.0
+        if over <= -phi:
+            cgb = c
+        elif over <= 0:
+            cgb = -over * c / phi
+        if over > 0:
+            cgs = 2 * c / 3
+        elif over > -phi / 2:
+            cgs = 2 * (over * c / (1.5 * phi) + c / 3)
+        sat = max(over, 0.025)
+        if over > -phi / 2 and vds < sat:
+            span = (2 * sat - vds) ** 2
+            cgd = cgs * (1 - sat**2 / span)
+            cgs = cgs * (1 - (sat - vds) ** 2 / span)
+        return cgs, cgd, cgb
+
+    def capacitance(self, u):
+        out = super().capacitance(u)
+        for c, other in zip(self.gate_capacitances(u), (2, 0, 3), strict=True):
+            out[1, 1] += c
+            out[other, other] += c
+            out[1, other] -= c
+            out[other, 1] -= c
+        return out
+
+    def limit(self, new, old):
+        return np.array([_limit_step(new[0], old[0], 1 + abs(old[0] - self._threshold(0.0).real)),
+                         _limit_step(new[1], old[1], 4 + 2 * abs(old[1])),
+                         _limit_junction(new[2], old[2], VT, self.critical)])
+
+    def bias(self, u):
+        i_d = self.currents([complex(v) for v in u])[0]
+        return {"ID": complex(i_d).real, "VGS": self.sign * u[0], "VDS": self.sign * u[1]}
+
+
+class Jfet(Device):
+    """Shichman-Hodges. ``u`` = Vgs, Vgd."""
+
+    def __init__(self, refdes: str, model: Model, s: System, d: int, g_node: int, source: int):
+        g = model.get
+        self.refdes, self.sign = refdes, 1.0 if model.kind == "NJF" else -1.0
+        self.vto, self.beta, self.lam = g("VTO", -2.0), g("BETA", 1e-4), g("LAMBDA")
+        self.b = g("B", 1.0)
+        self.i_sat, self.pb, self.fc = g("IS", 1e-14), g("PB", 1.0), g("FC", 0.5)
+        self.cgs, self.cgd = g("CGS"), g("CGD")
+        self.nodes = [_inside(s, refdes, d, g("RD"), "drain"), g_node, _inside(s, refdes, source, g("RS"), "source")]
+        self.control = self.sign * np.array([[0, 1, -1], [-1, 1, 0.0]])
+        self.critical = _critical(self.i_sat, VT)
+
+    def start(self):
+        return np.array([-1.0, -1.0])
+
+    def _channel(self, vgs, vds):
+        if vds.real < 0:
+            return -self._channel(vgs - vds, -vds)
+        over = vgs - self.vto
+        if over.real <= 0:
+            return 0.0 * vds
+        beta, tail = self.beta * (1 + self.lam * vds), (1 - self.b) / (self.pb - self.vto)
+        if over.real <= vds.real:
+            return beta * over**2 * (self.b + tail * over)
+        return beta * vds * (vds * (tail * vds - self.b) + over * (2 * self.b + 3 * tail * (over - vds)))
+
+    def currents(self, u):
+        vgs, vgd = u
+        i_gs = _junction_current(vgs, self.i_sat, VT) + GMIN * vgs
+        i_gd = _junction_current(vgd, self.i_sat, VT) + GMIN * vgd
+        i_d = self._channel(vgs, vgs - vgd)
+        return [self.sign * i for i in (i_d - i_gd, i_gs + i_gd, -i_d - i_gs)]
+
+    def charges(self, u):
+        q_gs = _junction_charge(u[0], self.cgs, self.pb, 0.5, self.fc)
+        q_gd = _junction_charge(u[1], self.cgd, self.pb, 0.5, self.fc)
+        return [self.sign * q for q in (-q_gd, q_gs + q_gd, -q_gs)]
+
+    def limit(self, new, old):
+        out = [_limit_junction(n, o, VT, self.critical) for n, o in zip(new, old, strict=True)]
+        return np.array([_limit_step(n, o, 2 + 2 * abs(o - self.vto)) for n, o in zip(out, old, strict=True)])
+
+    def bias(self, u):
+        i_d = self.currents([complex(v) for v in u])[0]
+        return {"ID": complex(i_d).real, "VGS": self.sign * u[0], "VDS": self.sign * (u[0] - u[1])}

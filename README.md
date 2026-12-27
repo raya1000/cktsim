@@ -3,16 +3,27 @@
 Draw a circuit, press F9, and read the results in the same window. The editor
 is [schemcap](https://github.com/WB6TPU/schematic-capture), used as a library.
 
-**Status: AC analysis of linear circuits.** Supported parts: resistors,
-capacitors, inductors, potentiometers, switches, crystals, transformers,
-coupled inductors, ideal op-amps, controlled and independent sources, RF ports,
-transmission lines, stubs and coupled line pairs. Other parts can be drawn, and
-Simulate names them as not supported yet.
+**What works:** AC analysis, S-parameters and the DC operating point, for
+resistors, capacitors, inductors, potentiometers, switches, crystals,
+transformers, coupled inductors, ideal op-amps, controlled and independent
+sources, RF ports, transmission lines, stubs, coupled line pairs, diodes,
+bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
+names them as not supported yet. Transient analysis comes next.
 
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 
-## Install and run
+## Run the one-file copy
+
+[`dist/cktsim_app.py`](dist/cktsim_app.py) is the whole program in one file.
+With Python 3.11 or later:
+
+```bash
+python -m pip install PySide6 numpy scipy pyqtgraph
+python cktsim_app.py
+```
+
+## Install from source
 
 Python 3.11 or later and git are required.
 
@@ -25,13 +36,26 @@ cktsim examples/rc_lowpass.schx
 
 The analysis is the `.ac` line in the Simulation panel, such as
 `.ac dec 20 10 1Meg`. A source takes part when its AC magnitude is set.
+Add an `.op` line to see the DC operating point of a linear circuit too;
+circuits with diodes or transistors always show it.
+
+**S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
+They can be saved as a Touchstone file.
+
+**Device models.** Diodes and transistors name a model, such as `2N3904`. The
+names that schemcap's symbols start with have approximate built-in models in
+`cktsim/library/semiconductors.lib`. For design work, list the maker's model
+file under Model files in the Simulation panel. `.model` lines are read
+(diode, Gummel-Poon, MOSFET level 1 and JFET); `.subckt` and VDMOS models are
+not supported yet. Everything runs at 27 °C.
 
 ## Layout
 
 ```
 cktsim/core/   equations, parts and analyses (no Qt)
-cktsim/library/ symbols added to schemcap's library
+cktsim/library/ symbols added to schemcap's, and default device models
 cktsim/ui/     schemcap's window plus the Results panel
+tools/         one-file builder
 tests/         closed-form, ngspice and window tests
 ```
 

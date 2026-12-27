@@ -1,14 +1,10 @@
 """Every linear part against ngspice, or against a formula where it has no SPICE line."""
 
-import re
-import shutil
-import subprocess
-
+import ngspice
 import numpy as np
 import pytest
 from schemcap.core import fileio
 from schemcap.core.netlist import build_circuit
-from schemcap.core.writers import get_writer
 
 from cktsim.core.analysis import ACSweep, run_ac
 from cktsim.core.errors import SimulationError
@@ -46,25 +42,21 @@ CIRCUITS = {
 SWEEPS = {**dict.fromkeys(("tline", "stubs", "rfport"), ".ac dec 23 10Meg 3G"), "crystal": ".ac lin 401 9.95Meg 10.15Meg"}
 
 
-@pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice is not installed")
+def true_open(deck: str) -> str:
+    """schemcap's SPICE line ends an open stub in 1 GOhm, which shows up (3e-6) near resonance."""
+    return deck.replace("_o 0 1G\n", "_o 0 1e18\n").replace("l3, L1", "L3 L1")
+
+
+@ngspice.needs_ngspice
 @pytest.mark.parametrize("name", CIRCUITS)
 def test_matches_ngspice(make, tmp_path, name):
     circuit = make(CIRCUITS[name], SWEEPS.get(name, ".ac dec 23 10 10Meg"))
-    nets = sorted(n for n in circuit.nets if n != "0")
-    out = tmp_path / "out.txt"
-    control = f".control\nset wr_singlescale\nset numdgt=12\nrun\nwrdata {out} {' '.join(f'v({n})' for n in nets)}\n.endc\n.end\n"
-    deck = get_writer("spice").write(circuit).replace("l3, L1", "L3 L1")
-    # schemcap's SPICE line ends an open stub in 1 GOhm, which shows up (3e-6) near resonance; make it a true open
-    deck = deck.replace("_o 0 1G\n", "_o 0 1e18\n")
-    deck = re.sub(r"\.end\n$", lambda _m: control, deck)
-    (tmp_path / "t.cir").write_text(deck)
-    subprocess.run(["ngspice", "-b", str(tmp_path / "t.cir")], check=True, capture_output=True, timeout=60)
-    ref = np.loadtxt(out)
+    freqs, reference = ngspice.ac(circuit, tmp_path, true_open)
     result = run_ac(circuit)
-    np.testing.assert_allclose(result.freqs, ref[:, 0], rtol=1e-9)
-    for i, net in enumerate(nets):
+    np.testing.assert_allclose(result.freqs, freqs, rtol=1e-9)
+    for net, volts in reference.items():
         # atol: nets that ought to be zero, such as an op-amp's virtual ground
-        np.testing.assert_allclose(result.voltages[net], ref[:, 1 + 2 * i] + 1j * ref[:, 2 + 2 * i], rtol=1e-6, atol=1e-9, err_msg=net)
+        np.testing.assert_allclose(result.voltages[net], volts, rtol=1e-6, atol=1e-9, err_msg=net)
 
 
 def at(circuit, freq):

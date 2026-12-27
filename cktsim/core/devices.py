@@ -4,7 +4,7 @@ To support a new part, write a stamp function and register it with
 :func:`part` under the part's type name (the ``type`` in schemcap's
 circuit-format.md). ``ties`` lists the groups of pins, by number, whose
 voltages the part ties to each other; 0 means ground. It is used to find nets
-with no path to ground.
+with no path to ground. ``dc_ties`` is the same at DC, where it differs.
 """
 
 from __future__ import annotations
@@ -19,22 +19,24 @@ from schemcap.core.netlist import Element
 from schemcap.core.values import parse_value
 
 from .errors import SimulationError
-from .mna import GROUND, System
+from .mna import GROUND, Port, System
+from .semiconductors import Bipolar, Diode, Jfet, Mosfet
 
 
 @dataclass(frozen=True)
 class Part:
     stamp: Callable[[Element, System], None]
     ties: tuple[tuple[int, ...], ...]
+    dc_ties: tuple[tuple[int, ...], ...]
 
 
 PARTS: dict[str, Part] = {}
 
 
-def part(*types: str, ties: tuple[tuple[int, ...], ...] = ((1, 2),)):
+def part(*types: str, ties: tuple[tuple[int, ...], ...] = ((1, 2),), dc_ties: tuple[tuple[int, ...], ...] | None = None):
     def register(fn):
         for t in types:
-            PARTS[t] = Part(fn, ties)
+            PARTS[t] = Part(fn, ties, ties if dc_ties is None else dc_ties)
         return fn
     return register
 
@@ -65,22 +67,23 @@ def nodes(el: Element, system: System) -> list[int]:
 
 
 # -- building blocks -------------------------------------------------------------
-def _pair(add, a: int, b: int, value: float) -> None:
+def _capacitance(s: System, a: int, b: int, farads: float) -> None:
     for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
-        add(row, col, sign * value)
+        s.add_c(row, col, sign * farads)
 
 
 def _resistance(s: System, el: Element, a: int, b: int, ohms: float) -> None:
     if ohms == 0:
         raise SimulationError(f"{el.refdes}: a resistance is zero. Use a wire instead.")
-    _pair(s.add_g, a, b, 1 / ohms)
+    s.add_conductance(a, b, 1 / ohms)
 
 
-def _voltage(s: System, name: str, a: int, b: int, ac: float = 0.0) -> int:
-    """V(a) - V(b) = ac. Returns the branch, for adding control terms to its row."""
+def _voltage(s: System, name: str, a: int, b: int, ac: float = 0.0, dc: float = 0.0) -> int:
+    """V(a) - V(b) = the source value. Returns the branch, for adding control terms to its row."""
     i = s.branch(name)
     s.add_branch_kcl(i, a, b)
     s.add_b(i, ac)
+    s.add_dc(i, dc)
     return i
 
 
@@ -101,9 +104,9 @@ def resistor(el: Element, s: System) -> None:
     _resistance(s, el, *nodes(el, s), number(el, "value"))
 
 
-@part("capacitor", "capacitor_pol")
+@part("capacitor", "capacitor_pol", dc_ties=())
 def capacitor(el: Element, s: System) -> None:
-    _pair(s.add_c, *nodes(el, s), number(el, "value"))
+    _capacitance(s, *nodes(el, s), number(el, "value"))
 
 
 @part("inductor")
@@ -128,11 +131,11 @@ def switch(el: Element, s: System) -> None:
     _resistance(s, el, *nodes(el, s), number(el, "roff" if el.props.get("state") == "open" else "ron"))
 
 
-@part("crystal")
+@part("crystal", dc_ties=())
 def crystal(el: Element, s: System) -> None:
     """Rm, Lm and Cm in series, with Cp across them."""
     a, b = nodes(el, s)
-    _pair(s.add_c, a, b, number(el, "cp"))
+    _capacitance(s, a, b, number(el, "cp"))
     i = _inductance(s, el.refdes, a, b, positive(el, "lm"))
     s.add_g(i, i, -number(el, "rm"))
     # the voltage v across Cm is an extra unknown: I = jw Cm v
@@ -143,24 +146,42 @@ def crystal(el: Element, s: System) -> None:
 
 
 # -- sources ---------------------------------------------------------------------
+def dc_value(el: Element) -> float:
+    """A source's DC level. For a sine that is its offset, whatever the phase; for others, the first value."""
+    kind = part_type(el)
+    if kind == "vsin":
+        return number(el, "offset", 0.0)
+    if kind == "vpulse":
+        return number(el, "v1", 0.0)
+    if kind == "vpwl":
+        words = el.props.get("points", "").replace(",", " ").split()
+        value = parse_value(words[1]) if len(words) > 1 else None
+        if value is None:
+            raise SimulationError(f"{el.refdes}: could not read the points. Write time and value pairs, such as: 0 0 1m 1")
+        return value
+    return number(el, "value")
+
+
 @part("vdc", "vsin", "vpulse", "vpwl")
 def voltage_source(el: Element, s: System) -> None:
-    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0))
+    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0), dc_value(el))
 
 
 @part("idc", ties=())  # an ideal current source does not fix a voltage
 def current_source(el: Element, s: System) -> None:
     a, b = nodes(el, s)  # current flows from pin 1 through the source to pin 2, as in SPICE
-    value = number(el, "ac", 0.0)
-    s.add_b(a, -value)
-    s.add_b(b, value)
+    for add, value in ((s.add_b, number(el, "ac", 0.0)), (s.add_dc, dc_value(el))):
+        add(a, -value)
+        add(b, value)
 
 
 @part("rfport")
 def rf_port(el: Element, s: System) -> None:
     """A source with the port's AC magnitude behind the port impedance."""
     i = _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0))
-    s.add_g(i, i, -positive(el, "z0"))
+    z0 = positive(el, "z0")
+    s.add_g(i, i, -z0)
+    s.ports.append(Port(el.refdes, el.props.get("num", "").strip(), z0, *nodes(el, s), i))
 
 
 @part("vcvs")
@@ -208,11 +229,11 @@ def opamp(el: Element, s: System) -> None:
 
 @part("opamp_diff", ties=((3, 4, 0),))
 def opamp_diff(el: Element, s: System) -> None:
-    """Each output moves by half the gain, in opposite directions, about the DC common-mode level."""
+    """Each output moves by half the gain, in opposite directions, about the common-mode level."""
     plus, minus, out_p, out_n = nodes(el, s)
     half = number(el, "gain") / 2
     for name, out, gain in (("out+", out_p, half), ("out-", out_n, -half)):
-        i = _voltage(s, f"{el.refdes} {name}", out, GROUND)
+        i = _voltage(s, f"{el.refdes} {name}", out, GROUND, dc=number(el, "vocm", 0.0))
         s.add_g(i, plus, -gain)
         s.add_g(i, minus, gain)
 
@@ -304,7 +325,7 @@ def _port_current(s: System, name: str, a: int, b: int) -> int:
     return i
 
 
-@part("tline", ties=((1, 2), (3, 4)))
+@part("tline", ties=((1, 2), (3, 4)), dc_ties=((1, 3), (2, 4)))
 def transmission_line(el: Element, s: System) -> None:
     a, a_ref, b, b_ref = nodes(el, s)
     z0, delay = positive(el, "z0"), number(el, "td")
@@ -323,7 +344,7 @@ def _stub(el: Element, s: System, reflection: float) -> None:
     _arrives(s, i, ([(a, 1.0)], [(i, 1.0)]), ([(a, reflection)], [(i, reflection)]), z0, delay)
 
 
-@part("stub_open", ties=((1, 0),))
+@part("stub_open", ties=((1, 0),), dc_ties=())
 def stub_open(el: Element, s: System) -> None:
     _stub(el, s, 1.0)
 
@@ -333,7 +354,7 @@ def stub_short(el: Element, s: System) -> None:
     _stub(el, s, -1.0)
 
 
-@part("coupled_lines", ties=((1, 2, 3, 4, 0),))
+@part("coupled_lines", ties=((1, 2, 3, 4, 0),), dc_ties=((1, 2), (3, 4)))
 def coupled_lines(el: Element, s: System) -> None:
     """Lines 1-2 and 3-4 over a common ground, as an even and an odd mode with equal delay."""
     pins = nodes(el, s)
@@ -345,3 +366,39 @@ def coupled_lines(el: Element, s: System) -> None:
         far = [(p2, 1.0), (p4, sign)], [(i2, 1.0), (i4, sign)]
         _arrives(s, row_near, near, far, z0, delay)
         _arrives(s, row_far, far, near, z0, delay)
+
+
+# -- semiconductors ------------------------------------------------------------------
+def _model(el: Element, s: System, kind: str):
+    return s.models.find(el.refdes, el.props.get("model", ""), kind)
+
+
+@part("diode", "zener", "led", "varactor", "pin_diode")
+def diode(el: Element, s: System) -> None:
+    s.devices.append(Diode(el.refdes, _model(el, s, "D"), s, *nodes(el, s)))
+
+
+@part("diode_bridge", ties=((1, 2, 3, 4),))
+def diode_bridge(el: Element, s: System) -> None:
+    ac1, plus, ac2, minus = nodes(el, s)
+    model = _model(el, s, "D")
+    for n, (a, k) in enumerate(((ac1, plus), (minus, ac2), (minus, ac1), (ac2, plus)), 1):
+        s.devices.append(Diode(f"{el.refdes} diode {n}", model, s, a, k))
+
+
+@part("npn", "pnp", ties=((1, 2, 3),))
+def bipolar(el: Element, s: System) -> None:
+    s.devices.append(Bipolar(el.refdes, _model(el, s, part_type(el).upper()), s, *nodes(el, s)))
+
+
+@part("nmos", "pmos", ties=((1, 3),))  # the gate is insulated
+def mosfet(el: Element, s: System) -> None:
+    s.devices.append(Mosfet(el.refdes, _model(el, s, part_type(el).upper()), s, *nodes(el, s)))
+
+
+@part("njf", "pjf", ties=((1, 2, 3),))
+def jfet(el: Element, s: System) -> None:
+    s.devices.append(Jfet(el.refdes, _model(el, s, part_type(el).upper()), s, *nodes(el, s)))
+
+
+SEMICONDUCTORS = {t for t, p in PARTS.items() if p.stamp in (diode, diode_bridge, bipolar, mosfet, jfet)}

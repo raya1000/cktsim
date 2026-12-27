@@ -1,0 +1,836 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Low-pass filter, 5th order, 100 MHz",
+  "components": [
+    {
+      "id": "585e8f1d4955",
+      "symbol": "rfport",
+      "at": [
+        0,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "6361eafd9994",
+      "symbol": "ground",
+      "at": [
+        0,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "eb42195fe94b",
+      "symbol": "rfport",
+      "at": [
+        500,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "fa1f4a6a1472",
+      "symbol": "ground",
+      "at": [
+        500,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "cad0b6420171",
+      "symbol": "capacitor",
+      "at": [
+        80,
+        50
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C1",
+      "props": {
+        "value": "19.67p",
+        "ic": ""
+      }
+    },
+    {
+      "id": "65d1944c70f3",
+      "symbol": "ground",
+      "at": [
+        80,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "f81ba0349e69",
+      "symbol": "capacitor",
+      "at": [
+        250,
+        50
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C2",
+      "props": {
+        "value": "63.66p",
+        "ic": ""
+      }
+    },
+    {
+      "id": "77c714fc77dd",
+      "symbol": "ground",
+      "at": [
+        250,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "778832ec5e60",
+      "symbol": "capacitor",
+      "at": [
+        420,
+        50
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C3",
+      "props": {
+        "value": "19.67p",
+        "ic": ""
+      }
+    },
+    {
+      "id": "6f2d50766a19",
+      "symbol": "ground",
+      "at": [
+        420,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "506e00046f20",
+      "symbol": "inductor",
+      "at": [
+        160,
+        0
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L1",
+      "props": {
+        "value": "128.8n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "566d9e48d046",
+      "symbol": "inductor",
+      "at": [
+        340,
+        0
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L2",
+      "props": {
+        "value": "128.8n",
+        "ic": ""
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "a130a0627735",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          80,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "00f2ca3a5910",
+      "points": [
+        [
+          0,
+          80
+        ],
+        [
+          0,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "d7733ca31494",
+      "points": [
+        [
+          500,
+          0
+        ],
+        [
+          420,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "a8284e2834c3",
+      "points": [
+        [
+          500,
+          80
+        ],
+        [
+          500,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "82ba32d5a067",
+      "points": [
+        [
+          80,
+          20
+        ],
+        [
+          80,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "439615fb9ffe",
+      "points": [
+        [
+          80,
+          80
+        ],
+        [
+          80,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "450ef9dcda30",
+      "points": [
+        [
+          250,
+          20
+        ],
+        [
+          250,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "c914c9c8f689",
+      "points": [
+        [
+          250,
+          80
+        ],
+        [
+          250,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "2413626a6aa5",
+      "points": [
+        [
+          420,
+          20
+        ],
+        [
+          420,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "4c9e66b4bf39",
+      "points": [
+        [
+          420,
+          80
+        ],
+        [
+          420,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "f498cfc20999",
+      "points": [
+        [
+          80,
+          0
+        ],
+        [
+          130,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "227229692ca2",
+      "points": [
+        [
+          190,
+          0
+        ],
+        [
+          250,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "c6a535ee6479",
+      "points": [
+        [
+          250,
+          0
+        ],
+        [
+          310,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "534b129979ae",
+      "points": [
+        [
+          370,
+          0
+        ],
+        [
+          420,
+          0
+        ]
+      ]
+    }
+  ],
+  "directives": ".ac dec 50 10Meg 1G",
+  "modelFiles": [],
+  "symbols": {
+    "capacitor": {
+      "id": "capacitor",
+      "name": "Capacitor",
+      "category": "Passives",
+      "refPrefix": "C",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              -4
+            ],
+            [
+              12,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              4
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Capacitance",
+          "default": "100n",
+          "unit": "F",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial voltage",
+          "default": "",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "inductor": {
+      "id": "inductor",
+      "name": "Inductor",
+      "category": "Passives",
+      "refPrefix": "L",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Inductance",
+          "default": "10u",
+          "unit": "H",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial current",
+          "default": "",
+          "unit": "A",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    }
+  }
+}
