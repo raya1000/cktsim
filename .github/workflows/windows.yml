@@ -19,7 +19,7 @@ jobs:
         run: pytest -q
       - name: Build cktsim.exe
         run: >
-          pyinstaller --noconfirm --onefile --windowed --name cktsim
+          pyinstaller --noconfirm --paths . --onefile --windowed --name cktsim
           --collect-data schemcap --collect-data cktsim
           --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick
           --exclude-module matplotlib --exclude-module tkinter
