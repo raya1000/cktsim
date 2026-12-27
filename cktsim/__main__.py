@@ -31,10 +31,14 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _self_test(schematic: str, report: str) -> int:
+    import faulthandler
     import os
     import traceback
 
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    stuck = open(report, "w", encoding="utf-8")  # noqa: SIM115 (stays open to say where it got stuck)
+    faulthandler.enable(stuck)
+    faulthandler.dump_traceback_later(60, exit=True, file=stuck)
     try:
         from PySide6.QtWidgets import QApplication
         from schemcap.core.symbols import load_builtin_library
@@ -48,6 +52,9 @@ def _self_test(schematic: str, report: str) -> int:
         app.processEvents()
     except Exception:  # noqa: BLE001 (whatever it was, the report must say so)
         text = traceback.format_exc()
+    faulthandler.cancel_dump_traceback_later()
+    faulthandler.disable()
+    stuck.close()
     with open(report, "w", encoding="utf-8") as fh:
         fh.write(text)
     return 0 if text == "ok" else 1
