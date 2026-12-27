@@ -46,6 +46,7 @@ name files such as cktsim_app.py/cktsim/core/dc.py; those are the modules
 stored in this file, not files on disk.
 """
 
+import contextlib
 import importlib.abc
 import importlib.util
 import json
@@ -107,7 +108,8 @@ def main(argv=None):
         print(f"Circuit Simulator needs these Python libraries: {', '.join(missing)}. Install them with\\n\\n"
               f'    "{sys.executable}" -m pip install {" ".join(missing)}\\n\\nand start this file again.', file=sys.stderr)
         if sys.stdin and sys.stdin.isatty():
-            input("Press Enter to close.")  # a double-clicked file would otherwise vanish with its message
+            with contextlib.suppress(EOFError):
+                input("Press Enter to close.")  # a double-clicked file would otherwise vanish with its message
         return 1
     _install()
     from cktsim.__main__ import main as start

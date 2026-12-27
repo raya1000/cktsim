@@ -91,22 +91,26 @@ class Device:
 
     def _evaluate(self, fn, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """``fn`` at ``u``, and its slope with respect to each control voltage."""
-        plain = [float(v) for v in u]
+        plain = [complex(v) for v in u]
         table = []
         for k, v in enumerate(plain):
             probe = list(plain)
-            probe[k] = complex(v, _STEP)
-            table.append([complex(y) for y in fn([complex(p) for p in probe])])
-        values = np.array(table)
-        return values[0].real, values.imag.T / _STEP
+            probe[k] = complex(v.real, _STEP)
+            table.append(fn(probe))
+        slopes = [[y.imag / _STEP for y in row] for row in zip(*table, strict=True)]
+        return np.array([y.real for y in table[0]], float), np.array(slopes)
 
     def linearized(self, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Node currents at ``u``, and their slopes with respect to the control voltages."""
         return self._evaluate(self.currents, u)
 
-    def stored(self, u: np.ndarray, before: tuple[np.ndarray, np.ndarray] | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """Node charges at ``u`` and their slopes. ``before`` is the last time point's (u, charges)."""
+    def stored(self, u: np.ndarray, before=None) -> tuple[np.ndarray, np.ndarray]:
+        """Node charges at ``u`` and their slopes. ``before`` is what :meth:`remember` gave for the last time point."""
         return self._evaluate(self.charges, u)
+
+    def remember(self, u: np.ndarray, charges: np.ndarray):
+        """What :meth:`stored` needs to know about the last time point, worked out once per step."""
+        return None
 
     def capacitance(self, u: np.ndarray) -> np.ndarray:
         """Small-signal capacitance between nodes."""
@@ -357,20 +361,26 @@ class Mosfet(Device):
         So, as in SPICE, the gate charge is the last one plus the mean
         capacitance times the change in voltage.
         """
-        charge, slope = super().stored(u)
-        caps = np.array(self.gate_capacitances(u))
+        if self.cbd or self.cbs:
+            charge, slope = super().stored(u)
+        else:
+            charge, slope = np.zeros(4), np.zeros((4, 3))
+        caps = self.gate_capacitances(u.tolist())
         if before is not None:
-            u0, q0 = before
-            caps = (caps + np.array(self.gate_capacitances(u0))) / 2
-            body0 = np.array([complex(q).real for q in self.charges([complex(v) for v in u0])])
-            charge = charge + (q0 - body0) + self._gate(caps) @ (u - u0)
+            u0, caps0, gate0 = before
+            caps = [(a + b) / 2 for a, b in zip(caps, caps0, strict=True)]
+            gate = self._gate(caps)
+            return charge + gate0 + gate @ (u - u0), slope + gate
         return charge, slope + self._gate(caps)
+
+    def remember(self, u, charges):
+        body = np.array([q.real for q in self.charges([complex(v) for v in u])])
+        return u, self.gate_capacitances(u.tolist()), charges - body
 
     def _gate(self, caps) -> np.ndarray:
         """Slopes of the node charges with respect to Vgs, Vds and Vbs."""
-        cgs, cgd, cgb = caps
-        to_source, to_drain, to_body = cgs * np.array([1, 0, 0]), cgd * np.array([1, -1, 0]), cgb * np.array([1, 0, -1])
-        return self.sign * np.array([-to_drain, to_source + to_drain + to_body, -to_source, -to_body])
+        cgs, cgd, cgb = (self.sign * c for c in caps)
+        return np.array([[-cgd, cgd, 0.0], [cgs + cgd + cgb, -cgd, -cgb], [-cgs, 0.0, 0.0], [-cgb, 0.0, cgb]])
 
     def limit(self, new, old):
         return np.array([_limit_step(new[0], old[0], 1 + abs(old[0] - self._threshold(0.0).real)),

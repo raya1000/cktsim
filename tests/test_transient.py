@@ -179,3 +179,12 @@ def test_errors(make, directives, words):
 def test_can_be_cancelled(make):
     with pytest.raises(Cancelled):
         simulate(make([sine("1", "1k"), r("R1", "in", "0", "1k")], ".tran 1"), progress=lambda done: done < 0.01)
+
+
+def test_echoes_in_a_chain_of_lines_do_not_multiply(make):
+    """Eight lines of different impedance and delay: their echoes of echoes run into millions."""
+    lines = [("tline", f"TL{i}", [f"a{i}" if i else "in", "0", f"a{i + 1}", "0"],
+              {"z0": str(40 + 7 * i), "td": f"{0.1 + 0.013 * i:.3f}n"}) for i in range(8)]
+    t = run(make, [step(rise="50p"), *lines, r("RL", "a8", "0", "70")], ".tran 1p 20n")
+    assert len(t.times) < 10_000
+    np.testing.assert_allclose(t.voltages["a8"][-1], 1, atol=1e-3)  # it settles at the source voltage

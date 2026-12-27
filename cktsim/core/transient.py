@@ -28,6 +28,7 @@ RELATIVE = 1e-4  # allowed error per step, relative to the charge or its rate of
 CURRENT, VOLTAGE = 1e-10, 1e-6  # rates of change that do not matter: node rows (A), branch rows (V)
 CHARGE = 1e-15
 ITERATIONS = 40
+FAINT = 3e-3  # corners this small, compared with the sharpest one, get no time point of their own
 POINTS_PER_RUN, POINTS_PER_PERIOD = 200, 50
 MAX_STEPS = 2_000_000
 
@@ -62,6 +63,7 @@ class _Lines:
             rows = np.flatnonzero(matrix.any(axis=1))
             self.groups.append((delay, rows, matrix[rows]))
         self.shortest = self.groups[0][0] if self.groups else math.inf
+        self.sharpest = 0.0  # the largest change of slope so far
 
     def arriving(self, t: float, times: list[float], states: list[np.ndarray], corners: set[int]) -> np.ndarray:
         out = np.zeros(self.size)
@@ -77,7 +79,10 @@ class _Lines:
             before = (wave[1] - wave[0]) / (times[k] - times[k - 1])
             after = (wave[2] - wave[1]) / (times[k + 1] - times[k])
             size = np.max(np.abs(wave[1])) + 1e-3
-            if np.max(np.abs(after - before)) > 1e-3 * (np.max(np.abs(before) + np.abs(after)) + size / delay):
+            bend = np.max(np.abs(after - before))
+            self.sharpest = max(self.sharpest, bend)
+            # in a chain of lines the echoes of echoes multiply, so the faint ones are left to the step control
+            if bend > max(FAINT * self.sharpest, 1e-3 * (np.max(np.abs(before) + np.abs(after)) + size / delay)):
                 found.append(times[k] + delay)
         return found
 
@@ -103,10 +108,20 @@ class _Stepper:
         self.system = system
         self.g, self.c, self.constant, delayed = system.time_equations()
         self.lines = _Lines(delayed, system.size)
-        self.where = []  # per device: its rows that are not ground, which of its nodes those are
+        # all devices together: their nodes one after another, and likewise their control voltages
+        nodes = [n for dev in system.devices for n in dev.nodes]
+        self.keep = [i for i, n in enumerate(nodes) if n != GROUND]
+        self.rows = [nodes[i] for i in self.keep]
+        self.parts = []  # per device: where its nodes and its control voltages are
+        node = control = 0
         for dev in system.devices:
-            keep = [i for i, n in enumerate(dev.nodes) if n != GROUND]
-            self.where.append(([dev.nodes[i] for i in keep], keep))
+            self.parts.append((slice(node, node + len(dev.nodes)), slice(control, control + len(dev.control))))
+            node, control = node + len(dev.nodes), control + len(dev.control)
+        self.control = np.zeros((control, system.size))  # control voltages from the unknowns
+        for dev, (_n, where) in zip(system.devices, self.parts, strict=True):
+            for column, row in zip(dev.control.T, dev.nodes, strict=True):
+                if row != GROUND:
+                    self.control[where, row] += column
         self._factors: dict[float, tuple] = {}
 
     def sources(self, t: float) -> np.ndarray:
@@ -117,8 +132,8 @@ class _Stepper:
 
     def charge(self, x: np.ndarray, device_charges: list[np.ndarray]) -> np.ndarray:
         q = self.c @ x
-        for (rows, keep), dq in zip(self.where, device_charges, strict=True):
-            np.add.at(q, rows, dq[keep])
+        if device_charges:
+            np.add.at(q, self.rows, np.concatenate(device_charges)[self.keep])
         return q
 
     def solve(self, rate: float, rhs: np.ndarray, x: np.ndarray, controls, charges):
@@ -126,28 +141,33 @@ class _Stepper:
         if not self.system.devices:
             return self._linear(rate, rhs), controls, charges
         base = self.g + rate * self.c
-        before = list(zip(controls, charges, strict=True))
+        devices = self.system.devices
+        before = [dev.remember(u, q) for dev, u, q in zip(devices, controls, charges, strict=True)]
         for _ in range(ITERATIONS):
             matrix, b = base.copy(), rhs.copy()
-            for dev, u, old, (rows, keep) in zip(self.system.devices, controls, before, self.where, strict=True):
+            slopes = np.zeros((self.parts[-1][0].stop, len(self.control)))
+            offsets = np.zeros(len(slopes))
+            for dev, u, old, (n, c) in zip(devices, controls, before, self.parts, strict=True):
                 current, slope = dev.linearized(u)
                 charge, c_slope = dev.stored(u, old)
-                slope = slope + rate * c_slope
-                np.add.at(b, rows, (slope @ u - current - rate * charge)[keep])
-                np.add.at(matrix, np.ix_(rows, rows), (slope @ dev.control)[np.ix_(keep, keep)])
+                slopes[n, c] = slope = slope + rate * c_slope
+                offsets[n] = slope @ u - current - rate * charge
+            np.add.at(b, self.rows, offsets[self.keep])
+            np.add.at(matrix, self.rows, (slopes @ self.control)[self.keep])
             try:
                 new = np.linalg.solve(matrix, b)
             except np.linalg.LinAlgError as exc:
                 raise _NoSolution from exc
             if not np.all(np.isfinite(new)):
                 raise _NoSolution
-            wanted = [dev.controls(new) for dev in self.system.devices]
-            limited = [dev.limit(w, u) for dev, w, u in zip(self.system.devices, wanted, controls, strict=True)]
+            every = self.control @ new
+            wanted = [every[c] for _n, c in self.parts]
+            limited = [dev.limit(w, u) for dev, w, u in zip(devices, wanted, controls, strict=True)]
             settled = np.all(np.abs(new - x) <= 1e-6 * np.maximum(np.abs(new), np.abs(x)) + 1e-9)
             x, controls = new, limited
             if settled and all(np.array_equal(w, m) for w, m in zip(wanted, limited, strict=True)):
                 return x, controls, [dev.stored(u, old)[0] for dev, u, old in
-                                     zip(self.system.devices, controls, before, strict=True)]
+                                     zip(devices, controls, before, strict=True)]
         raise _NoSolution
 
     def _linear(self, rate: float, rhs: np.ndarray) -> np.ndarray:
