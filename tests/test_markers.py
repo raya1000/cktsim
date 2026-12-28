@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 from schemcap.core.values import parse_value
 
@@ -138,3 +139,69 @@ def test_cursor_reads_every_ticked_curve(simulated):
     assert not overlay.box.isVisible() and not overlay.cursor.line.isVisible()
     point_at(tran, tran.left, -0.001)  # before the first result
     assert not overlay.box.isVisible()
+
+
+def drag(qtbot, plot, start, dx):
+    """With the events a real mouse gives. The pauses are for pyqtgraph, which skips moves that come too fast."""
+    target = plot.viewport()
+    qtbot.mouseMove(target, start)
+    qtbot.wait(30)
+    qtbot.mousePress(target, Qt.LeftButton, pos=start)
+    for part in (0.3, 0.7, 1):
+        qtbot.wait(30)
+        pos = start + QPoint(round(dx * part), 0)
+        QApplication.sendEvent(target, QMouseEvent(QEvent.MouseMove, QPointF(pos), QPointF(target.mapToGlobal(pos)),
+                                                   Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    qtbot.mouseRelease(target, Qt.LeftButton, pos=start + QPoint(dx, 0))
+
+
+@pytest.mark.parametrize("side, by_tag", [("left", False), ("right", False), ("left", True)])
+def test_drag_a_marker(simulated, qtbot, side, by_tag):
+    ac = simulated("rc_lowpass").results.ac
+    ac.markers.boxes["M1"].setText("OUT=-3")
+    ac.markers.changed.emit()
+    QApplication.processEvents()
+    plot = getattr(ac, side)
+    view, overlay, ranges = plot.getViewBox(), ac._overlays[plot], plot.viewRange()
+    x = view.mapViewToScene(QPointF(overlay.markers["M1"].line.value(), 0)).x()
+    tag = overlay.tags["M1"].sceneBoundingRect()
+    start = plot.mapFromScene(QPointF(x, tag.center().y() if by_tag else view.sceneBoundingRect().top() + 0.7 * view.height()))
+    drag(qtbot, plot, start, 60)
+    f = 10 ** view.mapSceneToView(QPointF(x + 60, 0)).x()
+    text = ac.markers.boxes["M1"].text()
+    assert text.endswith("Hz") and parse_value(text) == pytest.approx(f, rel=0.02)
+    assert parse_value(rows(ac)[0]["Frequency"].replace(" ", "")) == parse_value(text)
+    assert ac._overlays[ac.left].markers["M1"].line.value() == ac._overlays[ac.right].markers["M1"].line.value()
+    assert plot.viewRange() == ranges  # the plot was not panned
+
+
+def test_a_marker_stops_at_the_ends(simulated):
+    ac = simulated("rc_lowpass").results.ac
+    ac.markers.boxes["M1"].setText("1k")
+    for end, k in ((-99, 0), (99, -1)):
+        ac._move_marker("M1", end)
+        assert parse_value(rows(ac)[0]["Frequency"].replace(" ", "").replace("MHz", "Meg")) == pytest.approx(ac.x[k])
+
+
+def test_double_click_places_the_next_free_marker(simulated, qtbot, monkeypatch):
+    tran = simulated("rectifier").results.tran
+    view = tran.left.getViewBox()
+
+    def double_click(x):
+        pos = tran.left.mapFromScene(view.mapViewToScene(QPointF(x, 3)))
+        for event in (qtbot.mousePress, qtbot.mouseRelease, qtbot.mouseDClick, qtbot.mouseRelease):
+            event(tran.left.viewport(), Qt.LeftButton, pos=pos)
+
+    tran.markers.boxes["M1"].setText("1m")
+    double_click(0.05)
+    assert list(tran.markers.texts()) == ["M1", "M2"]
+    assert parse_value(tran.markers.boxes["M2"].text()) == pytest.approx(0.05, abs=2e-4)
+    assert rows(tran)[1]["Marker"] == "M2" and rows(tran)[1]["OUT"].endswith(" V")
+    double_click(-0.002)  # before the first result
+    assert len(tran.markers.texts()) == 2
+    for x in (0.01, 0.02, 0.03, 0.04):
+        double_click(x)
+    before, shown = tran.markers.texts(), []
+    monkeypatch.setattr("cktsim.ui.results.QToolTip.showText", lambda pos, text, widget: shown.append(text))
+    double_click(0.06)
+    assert len(before) == 6 and tran.markers.texts() == before and "All six" in shown[0]

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -73,8 +74,9 @@ class CurvePlots(QWidget):
             plot.setLabel("left", label)
             plot.setLabel("bottom", x_label)
             plot.showGrid(x=True, y=True, alpha=0.3)
-            self._overlays[plot] = Overlay(plot)
+            self._overlays[plot] = Overlay(plot, self._move_marker)
             plot.scene().sigMouseMoved.connect(partial(self._mouse_moved, plot))
+            plot.scene().sigMouseClicked.connect(partial(self._clicked, plot))
             plot.mouseLeft.connect(partial(self._mouse_moved, None))
             plot.getViewBox().sigRangeChanged.connect(self._show_cursor)
         self.right.setXLink(self.left)
@@ -187,14 +189,33 @@ class CurvePlots(QWidget):
         self._mouse = (plot, pos) if plot else None
         self._show_cursor()
 
+    def _position(self, plot: HoverPlot, pos: QPointF) -> float | None:
+        """Where a point in the plot's scene lies along the axis, if there are results there."""
+        view = plot.getViewBox()
+        if not self.lines or not view.sceneBoundingRect().contains(pos):
+            return None
+        x = view.mapSceneToView(pos).x()
+        return x if self._pos[0] <= x <= self._pos[-1] else None
+
+    def _clicked(self, plot: HoverPlot, event) -> None:
+        """A double click puts the next free marker there."""
+        at = self._position(plot, event.scenePos()) if event.double() and event.button() == Qt.LeftButton else None
+        if at is None:
+            return
+        box = self.markers.free_box()
+        if box is None:
+            QToolTip.showText(event.screenPos().toPoint(), "All six markers are in use. Drag one here, or empty its box first.", plot)
+            return
+        box.setText(self._x_text(at).replace(" ", ""))
+        self._show_markers()
+
+    def _move_marker(self, name: str, at: float) -> None:
+        at = float(np.clip(at, self._pos[0], self._pos[-1]))
+        self.markers.boxes[name].setText(self._x_text(at).replace(" ", ""))
+        self._show_markers()
+
     def _show_cursor(self, *_args) -> None:
-        at = None
-        if self._mouse and self.lines:
-            plot, pos = self._mouse
-            view = plot.getViewBox()
-            if view.sceneBoundingRect().contains(pos):
-                x = view.mapSceneToView(pos).x()
-                at = x if self._pos[0] <= x <= self._pos[-1] else None
+        at = self._position(*self._mouse) if self._mouse else None
         for plot, overlay in self._overlays.items():
             here = [(name, line) for name, lines in self.lines.items() for line in lines if line.plot is plot]
             if at is None or not here:

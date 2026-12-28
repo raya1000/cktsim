@@ -45,7 +45,7 @@ def marker_position(text: str, pos: np.ndarray, names: list[str], curve: Callabl
     if not is_level:
         value = _number(text)
         at = np.log10(value) if log and value > 0 else -np.inf if log else value
-        slack = 1e-9 * (pos[-1] - pos[0])  # the ends themselves count, whatever the rounding
+        slack = 5e-6 * (1 if log else abs(pos[-1]))  # the ends themselves count, also when rounded to 6 digits
         if not pos[0] - slack <= at <= pos[-1] + slack:
             milli = re.search(r"[0-9.]M$", text.strip())
             raise MarkerError("Outside the simulated range" + (" (M is milli, Meg is mega)" if milli else ""))

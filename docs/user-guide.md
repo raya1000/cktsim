@@ -79,7 +79,13 @@ When something cannot be read, the message names the line and the window selects
 
 Move the mouse over a plot to read every ticked curve at that frequency or time. The values are on the lines drawn between the simulated points, so ask for more points per decade if you need them closer.
 
-Markers **M1** to **M6** stay in place, with their values in a table below the plots. Type in a box and press Enter:
+Markers **M1** to **M6** stay in place, with their values in a table below the plots.
+
+- **Double-click** a plot to put the next free marker there.
+- **Drag** a marker by its line, or by its tag above the plot, to move it. The table follows. A marker that was set by a level then stays at the frequency or time you leave it at.
+- **Empty** a marker's box to remove it.
+
+To place one exactly, type in a box and press Enter:
 
 | In the box | Where the marker goes |
 | --- | --- |

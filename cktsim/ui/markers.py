@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 from html import escape
 
@@ -20,6 +21,21 @@ class HoverPlot(pg.PlotWidget):
     def leaveEvent(self, event) -> None:  # noqa: N802 (Qt name)
         super().leaveEvent(event)
         self.mouseLeft.emit()
+
+
+class Tag(pg.TextItem):
+    """A marker's name above the plot. It can be dragged like the line, and tells two markers apart where they meet."""
+
+    dragged = Signal(object)  # the drag event
+
+    def hoverEvent(self, event) -> None:  # noqa: N802 (pyqtgraph name)
+        if not event.isExit():
+            event.acceptDrags(Qt.LeftButton)
+
+    def mouseDragEvent(self, event) -> None:  # noqa: N802 (pyqtgraph name)
+        if event.button() == Qt.LeftButton:
+            event.accept()
+            self.dragged.emit(event)
 
 
 class Pointer:
@@ -51,24 +67,43 @@ class Pointer:
 class Overlay:
     """The markers and the cursor of one plot. Their texts are placed in pixels, on top of the plot."""
 
-    def __init__(self, plot: pg.PlotWidget):
-        self.plot, self.view = plot, plot.getViewBox()
+    def __init__(self, plot: pg.PlotWidget, moved: Callable[[str, float], None]):
+        """``moved`` is called with a marker's name and new position while it is dragged."""
+        self.plot, self.view, self.moved = plot, plot.getViewBox(), moved
+        self._grip = 0.0  # from the mouse to the line, in pixels, while a tag is dragged
         self.markers = {name: Pointer(plot, pg.mkPen(color, style=Qt.DotLine, width=1.5)) for name, color in MARKER_COLORS.items()}
         self.tags = {name: self._text(color) for name, color in MARKER_COLORS.items()}
         plot.getPlotItem().layout.setContentsMargins(1, 20, 1, 1)  # room above the plot for the tags
         for name, tag in self.tags.items():
             tag.setHtml(f"<b>{name}</b>")
+            tag.setCursor(Qt.SizeHorCursor)
+            tag.dragged.connect(partial(self._tag_dragged, name))
+            line = self.markers[name].line
+            line.setMovable(True)
+            line.setCursor(Qt.SizeHorCursor)
+            glow = pg.mkColor(MARKER_COLORS[name])
+            glow.setAlpha(70)
+            line.setHoverPen(pg.mkPen(glow, width=8))  # its width also makes the line easier to catch
+            line.sigDragged.connect(lambda dragged, name=name: self.moved(name, dragged.value()))
         self.cursor = Pointer(plot, pg.mkPen("#4a90c2", style=Qt.DashLine))
         self.box = self._text("#a0b0c0")
         self.view.sigRangeChanged.connect(self._place_tags)
         self.view.sigResized.connect(self._place_tags)
 
     def _text(self, border: str) -> pg.TextItem:
-        item = pg.TextItem(color="#000000" if border.startswith("#a") else border, fill=pg.mkBrush(255, 255, 255, 235), border=border)
+        item = Tag(color="#000000" if border.startswith("#a") else border, fill=pg.mkBrush(255, 255, 255, 235), border=border)
         item.setParentItem(self.plot.getPlotItem())
         item.setZValue(20)
         item.setVisible(False)
         return item
+
+    def _tag_dragged(self, name: str, event) -> None:
+        def x(at: float) -> float:
+            return self.view.mapViewToScene(QPointF(at, 0)).x()
+
+        if event.isStart():
+            self._grip = x(self.markers[name].line.value()) - event.buttonDownScenePos().x()
+        self.moved(name, self.view.mapSceneToView(QPointF(event.scenePos().x() + self._grip, 0)).x())
 
     def _pixel(self, at: float) -> float:
         return self.view.mapFromViewToItem(self.plot.getPlotItem(), QPointF(at, 0)).x()
@@ -171,8 +206,11 @@ class MarkerBar(QWidget):
         self.curve.addItems(names)
         self.curve.setCurrentIndex(max(0, self.curve.findText(chosen)))
 
+    def free_box(self) -> QLineEdit | None:
+        return next((box for box in self.boxes.values() if not box.text().strip()), None)
+
     def add_level(self) -> None:
-        free = next((box for box in self.boxes.values() if not box.text().strip()), None)
+        free = self.free_box()
         if free is None or not self.curve.currentText() or not self.level.text().strip():
             return
         text, n = f"{self.curve.currentText()}={self.level.text().strip()}", 1
