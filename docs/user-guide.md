@@ -62,6 +62,7 @@ When something cannot be read, the message names the line and the window selects
 - The part R1 inside X2 is shown as `X2:R1`, and its node 5 as `X2:5`. Curves inside subcircuits start unticked.
 - Included files are looked up from the folder of the file that names them.
 - A model that the netlist does not define is taken from cktsim's approximate ones, if it is there, and the results say so.
+- SFFM is read as in SPICE3: offset, amplitude, carrier frequency, modulation index, signal frequency. Recent ngspice versions swap the two frequencies.
 - `4k7` is read as 4.7k, as in LTspice. ngspice reads it as 4k.
 - Not supported yet: `.dc` sweeps, `.step`, `.noise`, `.measure`, switches (S, W), behavioral sources (B, and E or G with a formula or table), and digital parts.
 

@@ -173,8 +173,6 @@ V1 a 0 DC 3 SIN(1 2 5k 100u 2k 30)
 R1 a 0 1k
 V2 b 0 EXP(0 5 50u 40u 400u 80u)
 R2 b 0 1k
-I3 0 c SFFM(1m 2m 20k 3 2k)
-R3 c 0 1k
 V4 d 0 PULSE 0 5 20u 0 0 100u 250u
 R4 d 0 1k
 V5 e 0 PWL(0 0, 100u 1, 200u -1) td=50u
@@ -217,6 +215,13 @@ def test_waveforms_match_ngspice(tmp_path, name):
         error = np.interp(times, tran.times, tran.voltages[net]) - volts
         near_edge = np.abs(np.gradient(volts, times)) > 0.2 * np.ptp(volts) / 1e-6 if name == "sources" else np.zeros(len(times), bool)
         assert np.max(np.abs(error[~near_edge])) < tolerance * max(np.ptp(reference[net]), 0.1), net
+
+
+def test_frequency_modulated_source():
+    """Against SPICE3's formula: ngspice 42 agrees with it, but 45 takes the two frequencies in the other order."""
+    t = run(deck("I1 0 a SFFM(1m 2m 20k 3 2k)\nR1 a 0 1k", ".tran 1u 1m")).tran
+    w = 2 * np.pi * t.times
+    np.testing.assert_allclose(t.voltages["a"], 1 + 2 * np.sin(20e3 * w + 3 * np.sin(2e3 * w)), atol=1e-9)
 
 
 @ngspice.needs_ngspice
