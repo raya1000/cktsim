@@ -12,6 +12,7 @@ The zip also has the user guide and seven example schematics and two example net
 - AC analysis with magnitude and phase plots
 - Transient analysis with waveform plots
 - DC operating point
+- A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
 - SPICE netlists (`.cir`), opened and simulated without a schematic, with subcircuits, parameters and included files
 - S-parameters from RF ports, with Touchstone export
 - Resistors, capacitors, inductors, coupled inductors, transformers, transmission lines, sources, ideal op-amps, diodes, bipolar transistors, MOSFETs and JFETs
