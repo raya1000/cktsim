@@ -11,6 +11,7 @@ G and C for the AC solution. Row and column ``GROUND`` are dropped.
 from __future__ import annotations
 
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -43,9 +44,14 @@ class System:
         self._d: list[tuple[int, int, float, float]] = []
         self._b: dict[int, complex] = {}  # AC sources
         self._dc: dict[int, float] = {}  # DC sources
+        self.waves: list[tuple[int, float, Callable]] = []  # (row, factor, waveform): sources in the time domain
+        self._dc_waves: dict[int, float] = {}  # the part of _dc that the waves stand in for
+        self.start_charge: dict[int, float] = {}  # from capacitors' initial voltages, for "uic"
+        self.start_current: dict[int, float] = {}  # branch row -> an inductor's initial current
         self._internal: dict[int, str] = {}  # row -> name of a node inside a device
         self.devices: list = []  # nonlinear devices, see semiconductors.py
         self.ports: list[Port] = []
+        self.default_edge = 1e-9  # for a pulse whose rise or fall time is zero
         self.models = None  # a ModelLibrary, for the parts that name a model
 
     @property
@@ -100,6 +106,13 @@ class System:
         if row != GROUND:
             self._dc[row] = self._dc.get(row, 0.0) + value
 
+    def add_source(self, row: int, dc: float, wave: Callable, factor: float = 1.0) -> None:
+        """A source with DC level ``dc``, for the operating point, that follows ``wave`` in transient analysis."""
+        if row != GROUND:
+            self.add_dc(row, factor * dc)
+            self._dc_waves[row] = self._dc_waves.get(row, 0.0) + factor * dc
+            self.waves.append((row, factor, wave))
+
     def add_conductance(self, a: int, b: int, siemens: float) -> None:
         for row, col, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
             self.add_g(row, col, sign * siemens)
@@ -126,6 +139,20 @@ class System:
         for row, value in self._dc.items():
             b[row] = value
         return csc_matrix((vals, (rows.astype(int), cols.astype(int))), shape=(self.size, self.size)), b
+
+    def time_equations(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[int, int, float, float]]]:
+        """G, C and the constant sources as dense arrays, and the delayed terms (row, column, value, delay)."""
+        g, c = np.zeros((self.size, self.size)), np.zeros((self.size, self.size))
+        for matrix, entries in ((g, self._g), (c, self._c)):
+            for row, col, value in entries:
+                matrix[row, col] += value
+        for row, col, value, delay in self._d:
+            if delay == 0:
+                g[row, col] += value
+        b = np.zeros(self.size)
+        for row, value in self._dc.items():
+            b[row] = value - self._dc_waves.get(row, 0.0)
+        return g, c, b, [d for d in self._d if d[3] > 0]
 
     def solve(self, freqs: np.ndarray, extra: np.ndarray | None = None) -> np.ndarray:
         """Solve at each frequency in Hz. Returns an array of shape (frequencies, unknowns, cases).

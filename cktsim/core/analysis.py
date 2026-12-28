@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from .errors import SimulationError
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
 from .models import load_models
+from .transient import TranSpan
+from .transient import run as run_transient
 
 MAX_POINTS = 1_000_000
 
@@ -61,10 +64,18 @@ class OperatingPoint:
 
 
 @dataclass
+class TranResult:
+    times: np.ndarray
+    voltages: dict[str, np.ndarray]
+    currents: dict[str, np.ndarray]  # branch name, or a device's current such as "IC(Q1)" -> amperes
+
+
+@dataclass
 class Results:
     ac: ACResult | None = None
     op: OperatingPoint | None = None
     s: SParameters | None = None
+    tran: TranResult | None = None
     notes: list[str] = field(default_factory=list)  # things the user should know about the result
 
 
@@ -93,6 +104,28 @@ def parse_ac(directives: str) -> ACSweep:
     if decades > MAX_POINTS:
         raise SimulationError(f"The .ac line asks for more than {MAX_POINTS:,} points.")
     return ACSweep(kind, int(points), start, stop)
+
+
+def parse_tran(directives: str) -> tuple[TranSpan, float]:
+    """Read the ``.tran`` line: ``.tran [step] stop [start [longest step]] [uic]``.
+
+    Returns the span and the printing step. That step does not limit the time
+    step, which is chosen for accuracy; it only sets the edges of pulses that have none.
+    """
+    lines = [ln.split() for ln in directives.splitlines() if ln.split() and ln.split()[0].lower() == ".tran"]
+    if len(lines) > 1:
+        raise SimulationError("There is more than one .tran line in the Simulation panel. Keep one.")
+    words = lines[0][1:]
+    uic = bool(words) and words[-1].lower() == "uic"
+    values = [parse_value(w) for w in (words[:-1] if uic else words)]
+    if not 1 <= len(values) <= 4 or None in values:
+        raise SimulationError(f"Could not read '{' '.join(lines[0])}'. Write it as: .tran 1u 10m")
+    if len(values) == 1:
+        values.insert(0, 0.0)
+    step, stop, start, longest = (values + [0.0, 0.0])[:4]
+    if min(step, start, longest) < 0 or stop <= start:
+        raise SimulationError("The .tran times must be positive, with the stop time after the start.")
+    return TranSpan(stop, start, longest or math.inf, uic), step or stop / 1000
 
 
 def _check_supported(circuit: Circuit) -> None:
@@ -135,10 +168,11 @@ def _check_grounded(circuit: Circuit, dc: bool = False) -> None:
         raise SimulationError(f"These nets have no {'DC ' if dc else ''}path to ground: " + ", ".join(floating))
 
 
-def _build(circuit: Circuit, folder: Path | None) -> System:
+def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9) -> System:
     _check_supported(circuit)
     _check_grounded(circuit)
     system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}), GROUND)
+    system.default_edge = default_edge
     system.models = load_models(circuit.model_files, circuit.directives, folder)
     for el in circuit.elements:
         PARTS[part_type(el)].stamp(el, system)
@@ -156,11 +190,45 @@ def _notes(circuit: Circuit, system: System) -> list[str]:
     return list(notes.values())
 
 
-def simulate(circuit: Circuit, folder: Path | None = None) -> Results:
-    """Run what the Simulation panel asks for. Model files are looked up in ``folder``."""
-    wants_ac, wants_op = _has(circuit.directives, ".ac"), _has(circuit.directives, ".op")
-    sweep = parse_ac(circuit.directives) if wants_ac or not wants_op else None
-    return _run(circuit, sweep, wants_op, folder)
+def simulate(circuit: Circuit, folder: Path | None = None, progress: Callable[[float], bool] | None = None) -> Results:
+    """Run what the Simulation panel asks for. Model files are looked up in ``folder``.
+
+    ``progress`` is called during a transient analysis with the fraction done; returning False stops
+    the run, which raises :class:`transient.Cancelled`.
+    """
+    wants_ac, wants_op, wants_tran = (_has(circuit.directives, w) for w in (".ac", ".op", ".tran"))
+    if not (wants_ac or wants_op or wants_tran):
+        raise SimulationError("The Simulation panel does not say what to run. Add a line such as "
+                              ".ac dec 20 10 1Meg for a frequency response, or .tran 1u 10m for waveforms.")
+    tran = parse_tran(circuit.directives) if wants_tran else None
+    results = Results()
+    if wants_ac or wants_op:
+        results = _run(circuit, parse_ac(circuit.directives) if wants_ac else None, wants_op, folder)
+    if tran:
+        results.tran, notes = _transient(circuit, *tran, folder, progress)
+        results.notes = list(dict.fromkeys(results.notes + notes))
+    return results
+
+
+def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | None, progress) -> tuple[TranResult, list[str]]:
+    system = _build(circuit, folder, step)
+    notes = _notes(circuit, system)
+    if not span.use_initial:
+        _check_grounded(circuit, dc=True)
+        ignored = [e.refdes for e in circuit.elements if e.props.get("ic", "").strip()]
+        if ignored:
+            notes.append(f"The initial values of {', '.join(ignored)} were not used. Add uic to the end of the .tran line "
+                         "to start from them.")
+    times, states, bias = run_transient(system, span, progress)
+    keep = times >= span.start
+    currents = {name: states[keep, row] for name, row in system.currents().items()}
+    kept = [b for b, k in zip(bias, keep, strict=True) if k]
+    for i, dev in enumerate(system.devices):
+        table = [dev.bias(controls[i]) for controls in kept]
+        for name in table[0]:
+            if name.startswith("I"):
+                currents[f"{name}({dev.refdes})"] = np.array([row[name] for row in table])
+    return TranResult(times[keep], {net: states[keep, i] for i, net in enumerate(system.nets)}, currents), notes
 
 
 def run_ac(circuit: Circuit, sweep: ACSweep | None = None, folder: Path | None = None) -> ACResult:

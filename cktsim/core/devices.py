@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, pairwise
 
 import numpy as np
 from schemcap.core.netlist import Element
@@ -21,6 +21,7 @@ from schemcap.core.values import parse_value
 from .errors import SimulationError
 from .mna import GROUND, Port, System
 from .semiconductors import Bipolar, Diode, Jfet, Mosfet
+from .waves import Constant, PiecewiseLinear, Sine, pulse
 
 
 @dataclass(frozen=True)
@@ -78,12 +79,12 @@ def _resistance(s: System, el: Element, a: int, b: int, ohms: float) -> None:
     s.add_conductance(a, b, 1 / ohms)
 
 
-def _voltage(s: System, name: str, a: int, b: int, ac: float = 0.0, dc: float = 0.0) -> int:
+def _voltage(s: System, name: str, a: int, b: int, ac: float = 0.0, dc: float = 0.0, wave=None) -> int:
     """V(a) - V(b) = the source value. Returns the branch, for adding control terms to its row."""
     i = s.branch(name)
     s.add_branch_kcl(i, a, b)
     s.add_b(i, ac)
-    s.add_dc(i, dc)
+    s.add_source(i, dc, wave or Constant(dc))
     return i
 
 
@@ -106,12 +107,16 @@ def resistor(el: Element, s: System) -> None:
 
 @part("capacitor", "capacitor_pol", dc_ties=())
 def capacitor(el: Element, s: System) -> None:
-    _capacitance(s, *nodes(el, s), number(el, "value"))
+    a, b = nodes(el, s)
+    farads = number(el, "value")
+    _capacitance(s, a, b, farads)
+    for row, sign in ((a, 1), (b, -1)):
+        s.start_charge[row] = s.start_charge.get(row, 0.0) + sign * farads * number(el, "ic", 0.0)
 
 
 @part("inductor")
 def inductor(el: Element, s: System) -> None:
-    _inductance(s, el.refdes, *nodes(el, s), number(el, "value"))
+    s.start_current[_inductance(s, el.refdes, *nodes(el, s), number(el, "value"))] = number(el, "ic", 0.0)
 
 
 @part("potentiometer", ties=((1, 2, 3),))
@@ -146,33 +151,49 @@ def crystal(el: Element, s: System) -> None:
 
 
 # -- sources ---------------------------------------------------------------------
-def dc_value(el: Element) -> float:
-    """A source's DC level. For a sine that is its offset, whatever the phase; for others, the first value."""
+def _points(el: Element) -> list[tuple[float, float]]:
+    numbers = [parse_value(w) for w in el.props.get("points", "").replace(",", " ").split()]
+    times = numbers[::2]
+    if len(numbers) < 2 or len(numbers) % 2 or None in numbers or any(b <= a for a, b in pairwise(times)):
+        raise SimulationError(f"{el.refdes}: could not read the points. Write time and value pairs with rising times, "
+                              "such as: 0 0 1m 1")
+    return list(zip(times, numbers[1::2], strict=True))
+
+
+def waveform(el: Element, default_edge: float) -> tuple[float, Constant]:
+    """A source's DC level for the operating point, and its waveform.
+
+    The DC level of a sine is its offset, whatever the phase; of a pulse or a
+    list of points, the first value. ``default_edge`` replaces a pulse edge of zero.
+    """
     kind = part_type(el)
     if kind == "vsin":
-        return number(el, "offset", 0.0)
+        offset = number(el, "offset", 0.0)
+        return offset, Sine(offset, number(el, "amplitude", 0.0), number(el, "freq", 0.0), number(el, "phase", 0.0))
     if kind == "vpulse":
-        return number(el, "v1", 0.0)
+        v1 = number(el, "v1", 0.0)
+        rise, fall = (number(el, key, 0.0) or default_edge for key in ("tr", "tf"))
+        return v1, pulse(v1, number(el, "v2", 0.0), number(el, "td", 0.0), rise, fall,
+                         number(el, "pw", math.inf), number(el, "per", math.inf) or math.inf)
     if kind == "vpwl":
-        words = el.props.get("points", "").replace(",", " ").split()
-        value = parse_value(words[1]) if len(words) > 1 else None
-        if value is None:
-            raise SimulationError(f"{el.refdes}: could not read the points. Write time and value pairs, such as: 0 0 1m 1")
-        return value
-    return number(el, "value")
+        points = _points(el)
+        return points[0][1], PiecewiseLinear(points)
+    level = number(el, "value")
+    return level, Constant(level)
 
 
 @part("vdc", "vsin", "vpulse", "vpwl")
 def voltage_source(el: Element, s: System) -> None:
-    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0), dc_value(el))
+    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0), *waveform(el, s.default_edge))
 
 
 @part("idc", ties=())  # an ideal current source does not fix a voltage
 def current_source(el: Element, s: System) -> None:
     a, b = nodes(el, s)  # current flows from pin 1 through the source to pin 2, as in SPICE
-    for add, value in ((s.add_b, number(el, "ac", 0.0)), (s.add_dc, dc_value(el))):
-        add(a, -value)
-        add(b, value)
+    ac, (dc, wave) = number(el, "ac", 0.0), waveform(el, s.default_edge)
+    for node, sign in ((a, -1), (b, 1)):
+        s.add_b(node, sign * ac)
+        s.add_source(node, dc, wave, sign)
 
 
 @part("rfport")

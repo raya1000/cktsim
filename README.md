@@ -3,15 +3,21 @@
 Draw a circuit, press F9, and read the results in the same window. The editor
 is [schemcap](https://github.com/WB6TPU/schematic-capture), used as a library.
 
-**What works:** AC analysis, S-parameters and the DC operating point, for
+**What works:** AC analysis, S-parameters, transient analysis and the DC operating point, for
 resistors, capacitors, inductors, potentiometers, switches, crystals,
 transformers, coupled inductors, ideal op-amps, controlled and independent
 sources, RF ports, transmission lines, stubs, coupled line pairs, diodes,
 bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
-names them as not supported yet. Transient analysis comes next.
+names them as not supported yet. See the [user guide](docs/user-guide.md).
 
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
+
+## Windows program
+
+The *Windows app* workflow on GitHub runs the tests on Windows, builds
+`cktsim.exe`, simulates every example with it, and keeps it as the
+`cktsim-windows` download on the workflow run's page. It needs no Python.
 
 ## Run the one-file copy
 
@@ -34,8 +40,8 @@ pip install -e ".[dev]"
 cktsim examples/rc_lowpass.schx
 ```
 
-The analysis is the `.ac` line in the Simulation panel, such as
-`.ac dec 20 10 1Meg`. A source takes part when its AC magnitude is set.
+The analysis is a line in the Simulation panel, such as `.ac dec 20 10 1Meg`
+or `.tran 1u 10m`. A source takes part when its AC magnitude is set.
 Add an `.op` line to see the DC operating point of a linear circuit too;
 circuits with diodes or transistors always show it.
 

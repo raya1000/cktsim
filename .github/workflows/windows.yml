@@ -1,0 +1,51 @@
+name: Windows app
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]" pyinstaller
+      - name: Tests on Windows (the ngspice comparisons run on Linux)
+        run: pytest -q
+      - name: Build cktsim.exe
+        run: >
+          pyinstaller --noconfirm --paths . --onefile --windowed --name cktsim
+          --collect-data schemcap --collect-data cktsim
+          --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick
+          --exclude-module matplotlib --exclude-module tkinter
+          --distpath build/exe tools/launch.py
+      - name: Simulate every example with the finished program
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem examples/*.schx) {
+            $run = Start-Process build/exe/cktsim.exe -ArgumentList '--self-test', $file.FullName, "$pwd/report.txt" -PassThru
+            if (-not $run.WaitForExit(120000)) {
+              Get-Process cktsim | Format-List Id, MainWindowTitle, CPU
+              if (Test-Path report.txt) { Get-Content report.txt }
+              Stop-Process -Name cktsim -Force
+              throw "$($file.Name): no answer in 2 minutes"
+            }
+            $report = Get-Content report.txt -Raw
+            Write-Output "$($file.Name): $report"
+            if ($report.Trim() -ne 'ok') { throw $file.Name }
+            Remove-Item report.txt
+          }
+          Get-Item build/exe/cktsim.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cktsim-windows
+          path: |
+            build/exe/cktsim.exe
+            LICENSE
+            docs/user-guide.md
+            examples/*.schx

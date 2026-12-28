@@ -17,7 +17,7 @@ def test_simulate_plots_in_the_same_window(window):
     assert "Circuit Simulator" in window.windowTitle()
     window.act_simulate.trigger()  # what F9 does
     assert window.results.ac.shown() == ["IN", "OUT"]
-    assert len(window.results.ac.magnitude.listDataItems()) == 2
+    assert len(window.results.ac.left.listDataItems()) == 2
     assert not window.results_dock.isHidden()
     assert not hasattr(window, "_sim_proc")  # no separate program
 
@@ -27,7 +27,7 @@ def test_an_error_replaces_old_curves(window):
     window.directives.text.setPlainText(".ac nonsense")
     assert not window.simulate()
     assert "nonsense" in window.results.message.text()
-    assert window.results.ac.magnitude.listDataItems() == []
+    assert window.results.ac.left.listDataItems() == []
 
 
 def test_coupling_symbol_survives_a_reload(window):
@@ -79,3 +79,21 @@ def test_readable_values():
     assert readable(-1.23456789e-3, "A") == "-1.2346 mA"
     assert readable(2.5e6, "V") == "2.5 MV"
     assert readable(3e-17, "A") == "0 A" and readable(2e-15, "A") == "2 fA"
+
+
+def test_transient_tab(qtbot, lib):
+    win = SimulatorWindow(lib, "examples/rectifier.schx", offer_recovery=False)
+    qtbot.addWidget(win)
+    win._confirm_discard = lambda: True
+    assert win.simulate(), win.results.message.text()
+    assert win.results.tabs.currentWidget() is win.results.tran
+    assert "OUT" in win.results.tran.shown() and "I(D1)" in win.results.tran.curves
+    out = win.results.results.tran.voltages["OUT"]
+    assert 8 < out[-1] < 10
+
+
+def test_a_long_run_can_be_cancelled(window, monkeypatch):
+    monkeypatch.setattr("cktsim.ui.main_window.QProgressDialog.wasCanceled", lambda self: True)
+    window.directives.text.setPlainText(".tran 10")
+    assert not window.simulate()
+    assert "stopped" in window.results.message.text()

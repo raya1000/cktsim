@@ -89,9 +89,16 @@ def _source_steps(system: System, matrix, rhs, start):
     return x, controls
 
 
-def operating_point(system: System) -> tuple[np.ndarray, list[np.ndarray]]:
-    """Every unknown at DC, and the control voltages of each nonlinear device."""
+def operating_point(system: System, at_start: bool = False) -> tuple[np.ndarray, list[np.ndarray]]:
+    """Every unknown at DC, and the control voltages of each nonlinear device.
+
+    With ``at_start`` the sources have the values their waveforms take at time zero.
+    """
     matrix, rhs = system.dc_equations()
+    if at_start:
+        rhs = system.time_equations()[2]
+        for row, factor, wave in system.waves:
+            rhs[row] += factor * wave(0.0)
     start = [dev.start() for dev in system.devices]
     for method in (_newton, _shunt_steps, _source_steps):
         try:
