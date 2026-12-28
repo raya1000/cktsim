@@ -29,7 +29,8 @@ resistors, capacitors, inductors, potentiometers, switches, crystals,
 transformers, coupled inductors, ideal op-amps, controlled and independent
 sources, RF ports, transmission lines, stubs, coupled line pairs, diodes,
 bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
-names them as not supported yet. See the [user guide](docs/user-guide.md).
+names them as not supported yet. The Symbols list shows only the supported
+parts; set "Symbols for" to General to see them all. See the [user guide](docs/user-guide.md).
 
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.

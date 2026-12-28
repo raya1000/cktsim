@@ -16,7 +16,7 @@ dependencies = [
     "PySide6>=6.6",
     "pyqtgraph>=0.13.7",
     # the editor, pinned to a reviewed commit; move the pin on purpose, with the tests passing
-    "schemcap @ git+https://github.com/WB6TPU/schematic-capture@ba3a1d137c9422a4e2a4240c1da1907eab7ba656",
+    "schemcap @ git+https://github.com/WB6TPU/schematic-capture@e558f0843a1818b5c2ad3d01d5604bb708465be2",
 ]
 
 [project.optional-dependencies]

@@ -105,3 +105,28 @@ def test_about_names_the_simulator(window, monkeypatch):
     monkeypatch.setattr("cktsim.ui.main_window.QMessageBox.about", lambda *args: shown.append(args))
     window.show_about()
     assert "cktsim" in shown[0][2] and __version__ in shown[0][2]
+
+
+def test_the_symbols_list_shows_what_this_version_simulates(window, lib):
+    from cktsim.core.devices import PARTS
+
+    assert window.symbol_mode.id == "cktsim" and window.symbol_mode.types == PARTS.keys()
+    shown = window.palette.mode_box
+    assert [shown.itemText(i) for i in range(shown.count())] == ["cktsim", "General"]
+    window.palette.search.setText("mixer")
+    assert window.palette.tree.topLevelItemCount() and "more match" in window.palette.more.text()
+    assert window.symbol_mode.supports(lib.get("coupling")) and not window.symbol_mode.supports(lib.get("mixer"))
+
+
+def test_schemcaps_remembered_mode_is_not_used(qtbot, lib):
+    from PySide6.QtCore import QSettings
+
+    settings = QSettings("schemcap", "schemcap")
+    before = settings.value("symbolMode")
+    settings.setValue("symbolMode", "rfsim")
+    try:
+        win = SimulatorWindow(lib, offer_recovery=False)
+        qtbot.addWidget(win)
+        assert win.symbol_mode.id == "cktsim"
+    finally:
+        settings.remove("symbolMode") if before is None else settings.setValue("symbolMode", before)

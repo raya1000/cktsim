@@ -11,6 +11,7 @@ import numpy as np
 from schemcap.core.netlist import GROUND, Circuit
 from schemcap.core.values import parse_value
 
+from ..library import standard_pins
 from .dc import operating_point
 from .devices import PARTS, SEMICONDUCTORS, couple_inductors, part_type
 from .errors import SimulationError
@@ -132,6 +133,13 @@ def _check_supported(circuit: Circuit) -> None:
     unknown = [f"{e.refdes} ({part_type(e)})" for e in circuit.elements if part_type(e) not in PARTS]
     if unknown:
         raise SimulationError("These parts are not supported yet: " + ", ".join(unknown))
+    for el in circuit.elements:  # a custom symbol may name a part type and have other pins
+        kind = part_type(el)
+        expected = standard_pins()[kind]
+        if {number for number, _name, _net in el.pins} != expected:
+            raise SimulationError(
+                f"{el.refdes}: its symbol simulates as {kind}, so its pins must be numbered "
+                f"{', '.join(map(str, sorted(expected)))}. Change the pins, or \"Simulate as\", in the symbol editor.")
 
 
 def _check_grounded(circuit: Circuit, dc: bool = False) -> None:

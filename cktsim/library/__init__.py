@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from functools import cache
 from pathlib import Path
 
-from schemcap.core.symbols import SymbolDef, SymbolLibrary
+from schemcap.core.symbols import SymbolDef, SymbolLibrary, load_builtin_library
 
 FOLDER = Path(__file__).resolve().parent
 BUNDLED: dict[str, str] | None = None  # the one-file build puts the files' text here, by name
@@ -24,3 +25,9 @@ def add_symbols(library: SymbolLibrary) -> SymbolLibrary:
         if symbol.id not in library:
             library.add(symbol)
     return library
+
+
+@cache
+def standard_pins() -> dict[str, frozenset[int]]:
+    """The pin numbers of each part type, from its own symbol."""
+    return {s.id: frozenset(p.number for p in s.pins) for s in add_symbols(load_builtin_library())}

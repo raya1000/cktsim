@@ -130,3 +130,21 @@ def test_gyrator_needs_no_other_path_to_ground(make):
 def test_errors(make, rows, words):
     with pytest.raises(SimulationError, match=words):
         at(make(rows), 1e3)
+
+
+def test_a_custom_copy_simulates_and_other_pins_are_explained(make, lib):
+    from schemcap.core.symbols import SymbolDef, SymbolLibrary, custom_copy
+
+    from cktsim.core.analysis import run_ac
+    from cktsim.core.errors import SimulationError
+
+    circuit = make([("vsin", "V1", ["IN", "0"], {"ac": "1"}), ("resistor", "R1", ["IN", "OUT"], {}),
+                    ("resistor", "R2", ["OUT", "0"], {})])
+    mine = SymbolLibrary()
+    mine.add(SymbolDef.from_dict(custom_copy(lib.get("resistor"), "my_r")))
+    r1 = next(e for e in circuit.elements if e.refdes == "R1")
+    r1.symbol_id, r1.netlist = "my_r", mine.get("my_r").netlist
+    assert abs(run_ac(circuit).voltages["OUT"][0]) == pytest.approx(0.5)
+    r1.pins.append((3, "tap", "OUT"))
+    with pytest.raises(SimulationError, match="R1.*simulates as resistor.*numbered 1, 2"):
+        run_ac(circuit)

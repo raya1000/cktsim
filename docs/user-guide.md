@@ -15,6 +15,8 @@ Draw a circuit, say what to simulate, and press **F9**.
 4. Place at least one ground (**G**).
 5. Place net labels (**L**) on the points you care about. Labelled nets are plotted first.
 
+The list shows the parts cktsim can simulate. To draw with every symbol, set **Symbols for**, above the list, to **General**. Run Checks (**F7**) and **F9** then still work, and **F9** names any part it cannot simulate.
+
 ## Say what to simulate
 
 Type one or more of these lines in the **Simulation** panel:
@@ -50,6 +52,8 @@ Drag to pan a plot, use the wheel to zoom, and right-click for more, including e
 
 - **Coupled inductors:** place **Inductor coupling (K)** from Passives and name the inductors, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 - **Diodes and transistors:** each names a model, such as `2N3904`. The built-in models are approximate. For design work, get the maker's SPICE model file and list it under **Model files** in the Simulation panel; its folder is taken from where the schematic is saved.
+
+- **Your own symbols:** a copy of a built-in part, made from the **Library** menu, simulates as that part. For another symbol, open the symbol editor's SPICE tab and type a part such as `resistor` under **Simulate as**. The pins must have the same numbers as that part's.
 
 ## Limits
 
