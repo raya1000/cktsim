@@ -7,12 +7,14 @@ from pathlib import Path
 from PySide6.QtCore import QElapsedTimer, Qt
 from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 from schemcap import __version__ as editor_version
+from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
 
 from .. import __date__, __version__
 from ..core.analysis import simulate
+from ..core.devices import PARTS
 from ..core.errors import SimulationError
 from ..core.transient import Cancelled
 from ..library import add_symbols
@@ -22,6 +24,9 @@ APP_NAME = "Circuit Simulator"
 
 
 class SimulatorWindow(MainWindow):
+    MODE_KEY = "cktsim/symbolMode"  # the settings are shared with schemcap, which has its own choice
+    DEFAULT_MODE = CKTSIM.id
+
     def __init__(self, library, path: str | None = None, **kwargs):
         super().__init__(add_symbols(library), path, **kwargs)
         self.results = ResultsPanel()
@@ -30,6 +35,10 @@ class SimulatorWindow(MainWindow):
         self.results_dock.hide()
         self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot the results")
         self.act_sim_python.setVisible(False)  # schemcap's setting for its external simulator
+
+    def symbol_modes(self) -> tuple[SymbolMode, ...]:
+        """What "Symbols for" offers: the parts this version can simulate, or every symbol."""
+        return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset(PARTS)), GENERAL
 
     def setWindowTitle(self, title: str) -> None:  # noqa: N802 (Qt name)
         super().setWindowTitle(title.replace(EDITOR_NAME, APP_NAME))
