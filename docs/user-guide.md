@@ -66,7 +66,7 @@ When something cannot be read, the message names the line and the window selects
 - `4k7` is read as 4.7k, as in LTspice. ngspice reads it as 4k.
 - Not supported yet: `.dc` sweeps, `.step`, `.noise`, `.measure`, switches (S, W), behavioral sources (B, and E or G with a formula or table), and digital parts.
 
-**Export SPICE netlist** in the Netlist menu writes a schematic as a `.cir` file, which can be opened this way.
+**Export SPICE netlist** in the Netlist menu writes a schematic as a `.cir` file, which can be opened this way. Its RF ports are recognized and give S-parameters. The file does not hold port numbers, so P2 becomes port 2 even if you had typed a different number.
 
 ## Read the results
 

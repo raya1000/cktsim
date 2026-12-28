@@ -257,6 +257,24 @@ def test_examples_run(path):
     assert simulate(netlist.circuit, path.parent) and not netlist.notes
 
 
+def test_exported_ports_give_the_schematics_s_parameters(lib):
+    for name in ("lowpass_s_parameters", "quarter_wave"):
+        sch, _ = fileio.load(EXAMPLES / f"{name}.schx", lib)
+        circuit = build_circuit(sch, lib)
+        drawn, read = simulate(circuit), run(get_writer("spice").write(circuit))
+        assert read.s.ports == drawn.s.ports and read.s.z0 == drawn.s.z0
+        np.testing.assert_allclose(read.s.values, drawn.s.values, rtol=1e-9, atol=1e-12)
+        assert read.ac.voltages.keys() == drawn.ac.voltages.keys()  # no P1_s, the node behind the port
+
+
+@pytest.mark.parametrize("change", [("VP1 P1_s 0 AC 1", "VP1 P1_s 0 SIN(0 1 1k) AC 1"), ("RL", "R3 P1_s 0 1k\nRL"),
+                                    ("RL", "F1 a 0 VP1 1\nRL"), ("P1_s", "drive")])
+def test_only_exported_ports_are_taken_for_ports(change):
+    text = deck("RP1 a P1_s 50\nVP1 P1_s 0 AC 1\nRL a 0 50", ".ac lin 1 1k 1k")
+    assert run(text).s.values[0, 0, 0] == pytest.approx(0, abs=1e-12)
+    assert run(text.replace(*change)).s is None
+
+
 def test_ports_give_s_parameters():
     s = run(deck("V1 a 0 DC 0 AC 1 portnum 1 z0 50\nR1 a b 50\nV2 b 0 SIN(0 1 1k) portnum=2 z0=50", ".sp lin 1 1Meg 1Meg")).s
     np.testing.assert_allclose(s.values[0], [[1 / 3, 2 / 3], [2 / 3, 1 / 3]], rtol=1e-9)

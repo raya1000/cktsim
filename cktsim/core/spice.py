@@ -13,6 +13,7 @@ and lower case, and node 0 (or ``gnd``) is ground.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -717,6 +718,34 @@ class _Reader:
             else:
                 element.props["sources"] = " ".join(s.refdes for s in found)
 
+    def join_ports(self) -> list[str]:
+        """Find the RF ports of an exported schematic, and return their names.
+
+        schemcap writes the port P1 as a resistor RP1 to a node P1_s, and a source VP1 from there. The port's
+        number is not in the file, so it is taken from the name, which is what a new port gets.
+        """
+        parts = {e.refdes.lower(): e for e in self.elements}
+        uses = Counter(net for e in self.elements for _n, _name, net in e.pins)
+        controlling = {name for e in self.elements for name in e.props.get("sources", "").split()}
+        found = []
+        for source in [e for e in self.elements if e.symbol_id == "vdc"]:
+            name = source.refdes[1:]
+            resistor = parts.get(f"r{name}".lower())
+            digits = re.search(r"\d+$", name)
+            inner = source.pins[0][2]
+            if (not resistor or not digits or inner.lower() != f"{name}_s".lower() or resistor.pins[1][2] != inner
+                    or uses[inner] != 2 or source.refdes in controlling or name.lower() in parts
+                    or "waveform" in source.props or float(source.props["value"]) or float(resistor.props["value"]) <= 0):
+                continue
+            pins = [(1, "1", resistor.pins[0][2]), (2, "2", source.pins[1][2])]
+            props = {"num": str(int(digits.group())), "z0": resistor.props["value"],
+                     **{k: v for k, v in source.props.items() if k in ("ac", "ac_phase")}}
+            port = Element(name, name, "rfport", "P", pins, props, {"type": "rfport"})
+            self.elements[self.elements.index(resistor)] = port
+            self.elements.remove(source)
+            found.append(name)
+        return found
+
     def start_from(self, volts: dict[str, float]) -> None:
         """With uic, .ic node voltages charge every capacitor that has no initial value of its own."""
         for e in self.elements:
@@ -793,6 +822,7 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
     reader.stop = times[min(1, len(times) - 1)] if times else None
     reader.read(reader.top)
     reader.connect_currents()
+    ports = reader.join_ports()
     reader.check()
     notes = _title_note(title) + notes
     if not reader.elements:
@@ -811,6 +841,8 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
     if reader.dropped_ic:
         notes.append(f"The initial values of {', '.join(reader.dropped_ic)} were not used: only those of capacitors and "
                      "inductors are.")
+    if ports:
+        notes.append(f"Read as RF ports, numbered by their names: {', '.join(ports)}.")
     if reader.shorted:
         notes.append(f"Zero ohms was taken as 1 mΩ in {', '.join(reader.shorted)}.")
     if reader.borrowed:
