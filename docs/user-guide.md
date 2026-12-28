@@ -41,6 +41,32 @@ In `.tran`, an RF port acts as a resistor of its impedance.
 
 A new RF port takes its port number from its reference, so P3 is port 3. The number follows when the reference changes, unless you have typed a different one.
 
+## Simulate a SPICE netlist instead
+
+A netlist (`.cir`, `.net`, `.sp` and similar) can be simulated without a schematic.
+
+1. Choose **File > Open SPICE Netlist** (Ctrl+Shift+O), or start the program with the file: `python cktsim_app.py circuit.cir`. It opens in a window of its own, with the text above and the results below.
+2. Press **F9**. You can edit the text and press **F9** again without saving. If you edit the file in another program, **F9** picks up the new version.
+
+When something cannot be read, the message names the line and the window selects it. Nothing that would change the circuit is skipped silently.
+
+| In the netlist | What is read |
+| --- | --- |
+| Parts | R, C, L, K, V, I, E, F, G, H, D, Q, J, M, T and X (subcircuits, also nested, with parameters) |
+| Sources | DC, AC with phase, SIN, PULSE, PWL, EXP and SFFM |
+| Analyses | `.ac`, `.tran` and `.op`, also when they stand in a `.control` section |
+| S-parameters | Voltage sources with `portnum 1 z0 50`, and an `.ac` or `.sp` line |
+| Other lines | `.model`, `.param` and `{expressions}`, `.subckt`, `.include`, `.lib`, `.global`, and `.ic` together with `uic` |
+
+- The first line is always the title, as in SPICE. cktsim warns when it looks like a part.
+- The part R1 inside X2 is shown as `X2:R1`, and its node 5 as `X2:5`. Curves inside subcircuits start unticked.
+- Included files are looked up from the folder of the file that names them.
+- A model that the netlist does not define is taken from cktsim's approximate ones, if it is there, and the results say so.
+- `4k7` is read as 4.7k, as in LTspice. ngspice reads it as 4k.
+- Not supported yet: `.dc` sweeps, `.step`, `.noise`, `.measure`, switches (S, W), behavioral sources (B, and E or G with a formula or table), and digital parts.
+
+**Export SPICE netlist** in the Netlist menu writes a schematic as a `.cir` file, which can be opened this way.
+
 ## Read the results
 
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.
@@ -59,11 +85,11 @@ Drag to pan a plot, use the wheel to zoom, and right-click for more, including e
 
 ## Limits
 
-- `.model` lines for diodes, bipolar transistors, level 1 MOSFETs and JFETs are read. `.subckt` and VDMOS models are not, which rules out many makers' power MOSFET files.
+- `.model` lines for diodes, bipolar transistors, level 1 MOSFETs and JFETs are read. VDMOS models are not, which rules out many makers' power MOSFET files. `.subckt` models work in netlists, not in schematics.
 - Op-amps are ideal: no bandwidth, supply or slew limit.
 - Transmission lines are lossless.
 - Everything is at 27 °C. There is no noise analysis.
-- Sources have no AC phase setting.
+- Sources in a schematic have no AC phase setting. In a netlist they do.
 
 ## When it does not work
 

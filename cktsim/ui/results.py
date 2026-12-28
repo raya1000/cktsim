@@ -135,8 +135,9 @@ class WaveformPlots(CurvePlots):
 
 
 def labelled(nets) -> set[str]:
-    """The nets the user named, or all of them when none has a name."""
-    return {n for n in nets if not (n[0] == "N" and n[1:].isdigit())} or set(nets)
+    """The nets the user named, or all of them when none has a name. Those inside subcircuits and ports are left out."""
+    outer = {n for n in nets if ":" not in n and "#" not in n}
+    return {n for n in outer if not (n[0] == "N" and n[1:].isdigit())} or outer or set(nets)
 
 
 def op_rows(op: OperatingPoint) -> list[tuple[str, str, float, str]]:

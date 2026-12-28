@@ -1,0 +1,24 @@
+Sallen-Key low-pass filter, with the op-amp as a subcircuit
+* A second-order Butterworth filter at 1 kHz. Change f0 and press F9.
+.param f0=1k  r=10k
+.param c1={sqrt(2)/(2*pi*f0*r)}  c2={c1/2}
+
+V1  in  0    DC 0  AC 1
+R1  in  a    {r}
+R2  a   b    {r}
+C1  a   out  {c1}
+C2  b   0    {c2}
+X1  b   out  out  opamp  gbw=1Meg
+
+* An op-amp with one pole: open-loop gain a0, gain-bandwidth product gbw
+.subckt opamp plus minus out  params: a0=200k gbw=1Meg ro=75
+Rin  plus minus  2Meg
+G1   0 pole      plus minus  1m
+R1   pole 0      {a0/1m}
+C1   pole 0      {1m/(2*pi*gbw)}
+E1   drive 0     pole 0  1
+Ro   drive out   {ro}
+.ends
+
+.ac dec 40 10 100k
+.end

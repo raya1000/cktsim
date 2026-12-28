@@ -1,6 +1,6 @@
-"""Start the simulator: ``python -m cktsim [file.schx]``.
+"""Start the simulator: ``python -m cktsim [file.schx or file.cir]``. A SPICE netlist opens in its own window.
 
-``python -m cktsim --self-test file.schx report.txt`` simulates a file without
+``python -m cktsim --self-test file report.txt`` simulates a file without
 showing a window and writes "ok" or what went wrong. The Windows build uses it,
 because a windowed program has no console to print to.
 """
@@ -19,10 +19,13 @@ def main(argv: list[str] | None = None) -> int:
     from schemcap.ui.userlib import load_library
 
     from .ui.main_window import SimulatorWindow
+    from .ui.netlist_window import is_netlist, show_netlist
 
     app = QApplication(argv)
     app.setApplicationName("cktsim")
     app.setOrganizationName("cktsim")
+    if len(argv) > 1 and is_netlist(argv[1]):
+        return app.exec() if show_netlist(argv[1]) else 1
     # the symbol folders are shared with schemcap, so custom symbols show up here too
     library = load_library(QSettings("schemcap", "schemcap"))
     win = SimulatorWindow(library, argv[1] if len(argv) > 1 else None)
@@ -30,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     return app.exec()
 
 
-def _self_test(schematic: str, report: str) -> int:
+def _self_test(file: str, report: str) -> int:
     import faulthandler
     import os
     import traceback
@@ -44,9 +47,10 @@ def _self_test(schematic: str, report: str) -> int:
         from schemcap.core.symbols import load_builtin_library
 
         from .ui.main_window import SimulatorWindow
+        from .ui.netlist_window import NetlistWindow, is_netlist
 
         app = QApplication([])
-        win = SimulatorWindow(load_builtin_library(), schematic, offer_recovery=False)
+        win = NetlistWindow(file) if is_netlist(file) else SimulatorWindow(load_builtin_library(), file, offer_recovery=False)
         text = "ok" if win.simulate() else win.results.message.text()
         win.grab()  # draws the plots
         app.processEvents()

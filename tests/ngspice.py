@@ -50,3 +50,18 @@ def tran(circuit, folder, edit=lambda deck: deck):
     _run(circuit, folder, f"run\nwrdata {out} {' '.join(f'v({n})' for n in nets)}", edit, "reltol=1e-5 vntol=1e-8 abstol=1e-11")
     data = np.loadtxt(out)
     return data[:, 0], {n: data[:, 1 + i] for i, n in enumerate(nets)}
+
+
+def deck(text, circuit, folder, options="reltol=1e-6 vntol=1e-9 abstol=1e-14"):
+    """Run a netlist as it is. Gives the scale (time or frequency) and the voltage of every net in ``circuit``."""
+    nets, out = _nets(circuit), folder / "deck.txt"
+    names = " ".join(f"v({n.replace(':', '.')})" for n in nets)
+    commands = f".options {options}\n.control\nset wr_singlescale\nset numdgt=12\nrun\nwrdata {out} {names}\n.endc\n.end\n"
+    path = folder / "deck.cir"
+    path.write_text(text.rsplit(".end\n", 1)[0] + commands, encoding="utf-8")
+    done = subprocess.run(["ngspice", "-b", str(path)], capture_output=True, text=True, timeout=60)
+    assert out.exists(), done.stdout + done.stderr
+    data = np.atleast_2d(np.loadtxt(out))
+    if data.shape[1] == 1 + 2 * len(nets):
+        return data[:, 0], {n: data[:, 1 + 2 * i] + 1j * data[:, 2 + 2 * i] for i, n in enumerate(nets)}
+    return data[:, 0], {n: data[:, 1 + i] for i, n in enumerate(nets)}

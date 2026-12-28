@@ -5,13 +5,14 @@ The first public release of cktsim, a circuit simulator with a built-in schemati
 - **Windows:** `cktsim-VERSION-windows.zip`. Unzip it and run `cktsim.exe`; nothing else needs installing. The program is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**, if you trust this page.
 - **Any system with Python 3.11 or later:** `cktsim_app.py`. Run `python -m pip install PySide6 numpy scipy pyqtgraph` once, then `python cktsim_app.py`.
 
-The zip also has the user guide and seven example circuits. Start with `rectifier.schx`.
+The zip also has the user guide and seven example schematics and two example netlists. Start with `rectifier.schx`.
 
 ## What it does
 
 - AC analysis with magnitude and phase plots
 - Transient analysis with waveform plots
 - DC operating point
+- SPICE netlists (`.cir`), opened and simulated without a schematic, with subcircuits, parameters and included files
 - S-parameters from RF ports, with Touchstone export
 - Resistors, capacitors, inductors, coupled inductors, transformers, transmission lines, sources, ideal op-amps, diodes, bipolar transistors, MOSFETs and JFETs
 - SPICE `.model` files for diodes and transistors
@@ -20,10 +21,11 @@ Results are compared with ngspice, or with formulas, in the automatic tests.
 
 ## Known limits
 
-- `.subckt` and VDMOS models are not supported, which rules out many makers' power MOSFET files.
+- VDMOS models are not supported, which rules out many makers' power MOSFET files. `.subckt` models work in netlists only.
+- Netlists cannot use `.dc`, `.step`, switches or behavioral sources yet.
 - The built-in device models are approximate. Use the maker's model file for design work.
 - Transmission lines are lossless and op-amps are ideal.
-- Sources have no AC phase setting.
+- Sources in a schematic have no AC phase setting.
 - Transient analysis of circuits with many transistors is slow.
 
 ## License

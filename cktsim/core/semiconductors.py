@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import cmath
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
+from .errors import SimulationError
 from .mna import GROUND, System
 from .models import Model
 
@@ -185,7 +187,7 @@ class Diode(Device):
 class Bipolar(Device):
     """Gummel-Poon. ``u`` = Vbe, Vbc, V(base terminal to collector), V(across the base resistance), V(substrate)."""
 
-    def __init__(self, refdes: str, model: Model, s: System, c: int, b: int, e: int):
+    def __init__(self, refdes: str, model: Model, s: System, c: int, b: int, e: int, substrate: int = GROUND):
         g = model.get
         self.refdes, self.sign = refdes, 1.0 if model.kind == "NPN" else -1.0
         self.i_sat, self.bf, self.br = g("IS", 1e-16), g("BF", 100.0), g("BR", 1.0)
@@ -201,8 +203,9 @@ class Bipolar(Device):
         c1 = _inside(s, refdes, c, g("RC"), "collector")
         e1 = _inside(s, refdes, e, g("RE"), "emitter")
         b1 = s.internal(f"{refdes} base") if self.rb > 0 else b
-        self.nodes = [c1, b1, e1, b]
-        self.control = self.sign * np.array([[0, 1, -1, 0], [-1, 1, 0, 0], [-1, 0, 0, 1], [0, -1, 0, 1], [-1, 0, 0, 0.0]])
+        self.nodes = [c1, b1, e1, b, substrate]
+        self.control = self.sign * np.array([[0, 1, -1, 0, 0], [-1, 1, 0, 0, 0], [-1, 0, 0, 1, 0], [0, -1, 0, 1, 0],
+                                             [-1, 0, 0, 0, 1.0]])
         self.critical = _critical(self.i_sat, VT)
 
     def start(self):
@@ -236,7 +239,7 @@ class Bipolar(Device):
         ic, ib, qb = self._terminal(u[0], u[1])
         # the resistance is taken as constant for small signals, as SPICE does
         i_rb = u[3] / self._base_resistance(ib.real, qb.real) if self.rb > 0 else 0.0
-        return [self.sign * i for i in (ic, ib - i_rb, -(ic + ib), i_rb)]
+        return [self.sign * i for i in (ic, ib - i_rb, -(ic + ib), i_rb, 0.0)]
 
     def charges(self, u):
         vbe, vbc, vbx, _vrb, vsub = u
@@ -252,7 +255,7 @@ class Bipolar(Device):
         qc = self.tr * ibc + _junction_charge(vbc, self.cjc * self.xcjc, self.vjc, self.mjc, self.fc)
         qx = _junction_charge(vbx, self.cjc * (1 - self.xcjc), self.vjc, self.mjc, self.fc)
         qs = _junction_charge(vsub, self.cjs, self.vjs, self.mjs, 0.0)
-        return [self.sign * q for q in (-qc - qx - qs, qe + qc, -qe, qx)]
+        return [self.sign * q for q in (-qc - qx - qs, qe + qc, -qe, qx, qs)]
 
     def limit(self, new, old):
         out = np.array(new)
@@ -266,14 +269,31 @@ class Bipolar(Device):
                 "VBE": self.sign * u[0], "VCE": self.sign * (u[0] - u[1])}
 
 
-class Mosfet(Device):
-    """SPICE level 1 with Meyer gate capacitances. ``u`` = Vgs, Vds, Vbs. The body is the source terminal."""
+@dataclass
+class Geometry:
+    """A MOSFET's size, in meters and square meters. These are the SPICE defaults; schemcap's symbols give no size."""
 
-    def __init__(self, refdes: str, model: Model, s: System, d: int, g_node: int, source: int):
+    width: float = 1e-4
+    length: float = 1e-4
+    drain_area: float = 0.0
+    source_area: float = 0.0
+    drain_edge: float = 0.0
+    source_edge: float = 0.0
+    drain_squares: float = 1.0
+    source_squares: float = 1.0
+
+
+class Mosfet(Device):
+    """SPICE level 1 with Meyer gate capacitances. ``u`` = Vgs, Vds, Vbs. The body is the source terminal by default."""
+
+    def __init__(self, refdes: str, model: Model, s: System, d: int, g_node: int, source: int, body: int | None = None,
+                 size: Geometry | None = None):
         g = model.get
         self.refdes, self.sign = refdes, 1.0 if model.kind == "NMOS" else -1.0
-        width = length = 1e-4  # the SPICE defaults; schemcap's symbols have no W or L
-        length_eff = length - 2 * g("LD")
+        size, count = size or Geometry(), g("COUNT", 1.0)
+        width, length_eff = size.width * count, size.length - 2 * g("LD")
+        if width <= 0 or length_eff <= 0:
+            raise SimulationError(f"{refdes}: the channel's width and length must be greater than zero.")
         oxide = 3.9 * EPS0 / g("TOX") if g("TOX") else 0.0  # per area
         kp = g("KP", g("UO", 600.0) * 1e-4 * oxide if oxide else 2e-5)
         phi, gamma = g("PHI", 0.6), g("GAMMA")
@@ -283,14 +303,21 @@ class Mosfet(Device):
             gamma = g("GAMMA", math.sqrt(2 * 11.7 * EPS0 * 1.6021766208e-19 * doping) / oxide)
         self.beta, self.lam, self.phi, self.gamma = kp * width / length_eff, g("LAMBDA"), phi, gamma
         self.vbi = self.sign * g("VTO") - gamma * math.sqrt(phi)
-        self.i_sat, self.pb, self.fc = g("IS", 1e-14), g("PB", 0.8), g("FC", 0.5)
-        self.cbd, self.cbs = g("CBD"), g("CBS")
+        self.pb, self.fc = g("PB", 0.8), g("FC", 0.5)
+        areas = [a * count for a in (size.drain_area, size.source_area)]
+        edges = [e * count for e in (size.drain_edge, size.source_edge)]
+        by_area = g("JS") > 0 and min(areas) > 0
+        self.i_drain, self.i_source = [g("JS") * a for a in areas] if by_area else [g("IS", 1e-14)] * 2
+        self.cbd, self.cbs = (g(key) or g("CJ") * a for key, a in zip(("CBD", "CBS"), areas, strict=True))
+        self.edge_d, self.edge_s = (g("CJSW") * e for e in edges)
+        self.mj, self.mjsw = min(g("MJ", 0.5), 0.9), min(g("MJSW", 0.5), 0.9)
         self.c_ox = oxide * width * length_eff
-        self.cgs, self.cgd, self.cgb = g("CGSO") * width, g("CGDO") * width, g("CGBO") * length_eff
-        self.nodes = [_inside(s, refdes, d, g("RD"), "drain"), g_node,
-                      _inside(s, refdes, source, g("RS"), "source"), source]
+        self.cgs, self.cgd, self.cgb = g("CGSO") * width, g("CGDO") * width, g("CGBO") * length_eff * count
+        r_drain, r_source = g("RD") or g("RSH") * size.drain_squares, g("RS") or g("RSH") * size.source_squares
+        self.nodes = [_inside(s, refdes, d, r_drain, "drain"), g_node,
+                      _inside(s, refdes, source, r_source, "source"), source if body is None else body]
         self.control = self.sign * np.array([[0, 1, -1, 0], [1, 0, -1, 0], [0, 0, -1, 1.0]])
-        self.critical = _critical(self.i_sat, VT)
+        self.critical = _critical(self.i_source, VT)
 
     def _threshold(self, vbs):
         root = math.sqrt(self.phi)
@@ -313,18 +340,18 @@ class Mosfet(Device):
         beta = self.beta * (1 + self.lam * vds)
         return beta * over**2 / 2 if over.real <= vds.real else beta * vds * (over - vds / 2)
 
-    def _bulk(self, v):
-        return self.i_sat * (_exp(v / VT) - 1) + GMIN * v
+    def _bulk(self, v, i_sat):
+        return i_sat * (_exp(v / VT) - 1) + GMIN * v
 
     def currents(self, u):
         vgs, vds, vbs = u
-        i_d, i_bs, i_bd = self._channel(vgs, vds, vbs), self._bulk(vbs), self._bulk(vbs - vds)
+        i_d, i_bs, i_bd = self._channel(vgs, vds, vbs), self._bulk(vbs, self.i_source), self._bulk(vbs - vds, self.i_drain)
         return [self.sign * i for i in (i_d - i_bd, 0.0, -i_d - i_bs, i_bs + i_bd)]
 
     def charges(self, u):
         """The two body junctions; the gate is in :meth:`capacitance`."""
-        q_bs = _junction_charge(u[2], self.cbs, self.pb, 0.5, self.fc)
-        q_bd = _junction_charge(u[2] - u[1], self.cbd, self.pb, 0.5, self.fc)
+        q_bs, q_bd = (_junction_charge(v, area, self.pb, self.mj, self.fc) + _junction_charge(v, edge, self.pb, self.mjsw, self.fc)
+                      for v, area, edge in ((u[2], self.cbs, self.edge_s), (u[2] - u[1], self.cbd, self.edge_d)))
         return [self.sign * q for q in (-q_bd, 0.0, -q_bs, q_bs + q_bd)]
 
     def gate_capacitances(self, u) -> tuple[float, float, float]:
@@ -361,7 +388,7 @@ class Mosfet(Device):
         So, as in SPICE, the gate charge is the last one plus the mean
         capacitance times the change in voltage.
         """
-        if self.cbd or self.cbs:
+        if self.cbd or self.cbs or self.edge_d or self.edge_s:
             charge, slope = super().stored(u)
         else:
             charge, slope = np.zeros(4), np.zeros((4, 3))

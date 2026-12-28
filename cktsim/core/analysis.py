@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,7 +14,7 @@ from schemcap.core.values import parse_value
 
 from ..library import standard_pins
 from .dc import operating_point
-from .devices import PARTS, SEMICONDUCTORS, couple_inductors, part_type
+from .devices import NETLIST_PARTS, SEMICONDUCTORS, couple_inductors, find_part, part_type
 from .errors import SimulationError
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
@@ -90,7 +91,7 @@ def parse_ac(directives: str) -> ACSweep:
     if not lines:
         raise SimulationError("There is no .ac line in the Simulation panel. Add one, such as: .ac dec 20 10 1Meg")
     if len(lines) > 1:
-        raise SimulationError("There is more than one .ac line in the Simulation panel. Keep one.")
+        raise SimulationError("There is more than one .ac line. Keep one.")
     words = lines[0]
     bad = SimulationError(f"Could not read '{' '.join(words)}'. Write it as: .ac dec 20 10 1Meg")
     if len(words) != 5 or words[1].lower() not in ("dec", "oct", "lin"):
@@ -115,7 +116,7 @@ def parse_tran(directives: str) -> tuple[TranSpan, float]:
     """
     lines = [ln.split() for ln in directives.splitlines() if ln.split() and ln.split()[0].lower() == ".tran"]
     if len(lines) > 1:
-        raise SimulationError("There is more than one .tran line in the Simulation panel. Keep one.")
+        raise SimulationError("There is more than one .tran line. Keep one.")
     words = lines[0][1:]
     uic = bool(words) and words[-1].lower() == "uic"
     values = [parse_value(w) for w in (words[:-1] if uic else words)]
@@ -130,11 +131,13 @@ def parse_tran(directives: str) -> tuple[TranSpan, float]:
 
 
 def _check_supported(circuit: Circuit) -> None:
-    unknown = [f"{e.refdes} ({part_type(e)})" for e in circuit.elements if part_type(e) not in PARTS]
+    unknown = [f"{e.refdes} ({part_type(e)})" for e in circuit.elements if find_part(e) is None]
     if unknown:
         raise SimulationError("These parts are not supported yet: " + ", ".join(unknown))
     for el in circuit.elements:  # a custom symbol may name a part type and have other pins
         kind = part_type(el)
+        if kind in NETLIST_PARTS:
+            continue
         expected = standard_pins()[kind]
         if {number for number, _name, _net in el.pins} != expected:
             raise SimulationError(
@@ -163,12 +166,12 @@ def _check_grounded(circuit: Circuit, dc: bool = False) -> None:
         nets = [net for _n, _name, net in sorted(el.pins)]
         for net in nets:
             find(net)
-        kind = PARTS[part_type(el)]
+        kind = find_part(el)
         for tie in kind.dc_ties if dc else kind.ties:
             first, *rest = (GROUND if pin == 0 else nets[pin - 1] for pin in tie)
             for other in rest:
                 group[find(other)] = find(first)
-        if part_type(el) in ("vccs", "cccs"):
+        if part_type(el) in ("vccs", "cccs", "linear_current"):
             current_driven.update(nets[:2])
     settled = {find(GROUND)} | {find(net) for net in current_driven}
     floating = sorted(net for net in group if find(net) not in settled)
@@ -176,14 +179,20 @@ def _check_grounded(circuit: Circuit, dc: bool = False) -> None:
         raise SimulationError(f"These nets have no {'DC ' if dc else ''}path to ground: " + ", ".join(floating))
 
 
+def _natural(net: str) -> list:
+    """Sorts net 2 before net 10, and the nets inside a netlist's subcircuits last."""
+    return [":" in net] + [int(word) if word.isdecimal() else word for word in re.split(r"([0-9]+)", net)]
+
+
 def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9) -> System:
     _check_supported(circuit)
     _check_grounded(circuit)
-    system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}), GROUND)
+    system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}, key=_natural), GROUND)
     system.default_edge = default_edge
     system.models = load_models(circuit.model_files, circuit.directives, folder)
-    for el in circuit.elements:
-        PARTS[part_type(el)].stamp(el, system)
+    # the sources that name a voltage source for its current come last, when those sources are in place
+    for el in sorted(circuit.elements, key=lambda e: bool(e.props.get("sources"))):
+        find_part(el).stamp(el, system)
     couple_inductors(circuit.elements, system)
     return system
 

@@ -4,25 +4,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, Qt
-from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
-from schemcap import __version__ as editor_version
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
 from schemcap.ui.scene import PLACE
 
-from .. import __date__, __version__
 from ..core.analysis import simulate
 from ..core.devices import PARTS
 from ..core.errors import SimulationError
 from ..core.port_numbers import follow_references, match_number, references
 from ..core.transient import Cancelled
 from ..library import add_symbols
+from .common import ABOUT, APP_NAME, Progress
+from .netlist_window import FILE_FILTER as NETLIST_FILTER
+from .netlist_window import is_netlist, show_netlist
 from .results import ResultsPanel
-
-APP_NAME = "Circuit Simulator"
 
 
 class SimulatorWindow(MainWindow):
@@ -37,7 +36,20 @@ class SimulatorWindow(MainWindow):
         self.results_dock.hide()
         self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot the results")
         self.act_sim_python.setVisible(False)  # schemcap's setting for its external simulator
+        self.act_open_netlist = self._action("Open SPICE &Netlist…", self.open_netlist, "Ctrl+Shift+O",
+                                             "Simulate a .cir file directly, in a window of its own")
+        self.recent_menu.parentWidget().insertAction(self.recent_menu.menuAction(), self.act_open_netlist)
         self._number_rf_ports()
+
+    def open_netlist(self) -> None:
+        start = str(Path(self.doc.path).parent) if self.doc.path else self.settings.value("lastDir", str(Path.home()))
+        path, _ = QFileDialog.getOpenFileName(self, "Open SPICE Netlist", start, NETLIST_FILTER)
+        if path:
+            show_netlist(path)
+
+    def open_path(self, path: str) -> bool:
+        """A netlist chosen in the Open window gets its own window, and the schematic stays."""
+        return show_netlist(path) is not None if is_netlist(path) else super().open_path(path)
 
     def _number_rf_ports(self) -> None:
         """Make each RF port's number follow its reference, in every edit and in the outline shown while placing."""
@@ -73,13 +85,7 @@ class SimulatorWindow(MainWindow):
         self.palette.rebuild()
 
     def show_about(self) -> None:
-        QMessageBox.about(self, f"About {APP_NAME}", (
-            f"<b>{APP_NAME} (cktsim)</b><br>Revision {__version__}<br>Revision date: {__date__}"
-            f"<br>Editor: schemcap {editor_version}"
-            "<p>Developed by Ray Anderson WB6TPU with assistance from Claude.ai<br>"
-            "Copyright (C) 2026 Raymond E. Anderson</p>"
-            "<p>Free software under the GNU GPL, version 3 or later, with no warranty.<br>"
-            '<a href="https://github.com/raya1000/cktsim">Source code</a></p>'))
+        QMessageBox.about(self, f"About {APP_NAME}", ABOUT)
 
     def simulate(self) -> bool:
         """Replaces schemcap's Simulate (F9), which starts a separate program."""
@@ -91,7 +97,7 @@ class SimulatorWindow(MainWindow):
                 raise SimulationError("Fix these first: " + " ".join(i.message for i in errors))
             folder = Path(self.doc.path).parent if self.doc.path else None
             circuit = build_circuit(self.doc.schematic, self.library)
-            with _Progress(self) as progress:
+            with Progress(self) as progress:
                 result = simulate(circuit, folder, progress)
         except (SimulationError, Cancelled) as exc:
             self.results.show_error(str(exc) or "The simulation was stopped.")
@@ -104,28 +110,3 @@ class SimulatorWindow(MainWindow):
         self.results_dock.show()
         self.results_dock.raise_()
         return ok
-
-
-class _Progress:
-    """A progress window with a Cancel button, for runs that take more than half a second."""
-
-    def __init__(self, parent):
-        self.dialog = QProgressDialog("Simulating…", "Cancel", 0, 1000, parent)
-        self.dialog.setWindowModality(Qt.WindowModal)  # the schematic must not change during a run
-        self.dialog.setMinimumDuration(500)
-        self.clock = QElapsedTimer()
-        self.clock.start()
-
-    def __enter__(self):
-        return self
-
-    def __call__(self, done: float) -> bool:
-        if self.clock.elapsed() > 100:
-            self.clock.restart()
-            self.dialog.setValue(min(999, int(1000 * done)))
-            QApplication.processEvents()
-        return not self.dialog.wasCanceled()
-
-    def __exit__(self, *_exc):
-        self.dialog.close()
-        self.dialog.deleteLater()
