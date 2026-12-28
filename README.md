@@ -1,7 +1,28 @@
-# Circuit simulator (working name: cktsim)
+# cktsim: circuit simulator
 
 Draw a circuit, press F9, and read the results in the same window. The editor
 is [schemcap](https://github.com/WB6TPU/schematic-capture), used as a library.
+
+![A half-wave rectifier and its waveforms](docs/rectifier.png)
+
+## Download
+
+**Windows:** get the `.zip` file from the
+[latest release](https://github.com/raya1000/cktsim/releases/latest), unzip it
+and run `cktsim.exe`. Nothing else needs installing. The program is not
+signed, so Windows may ask you to confirm.
+
+**Any system with Python 3.11 or later:** get `cktsim_app.py` from the same
+page, then:
+
+```bash
+python -m pip install PySide6 numpy scipy pyqtgraph
+python cktsim_app.py
+```
+
+The [user guide](docs/user-guide.md) starts from a blank page.
+
+## What it does
 
 **What works:** AC analysis, S-parameters, transient analysis and the DC operating point, for
 resistors, capacitors, inductors, potentiometers, switches, crystals,
@@ -12,22 +33,6 @@ names them as not supported yet. See the [user guide](docs/user-guide.md).
 
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
-
-## Windows program
-
-The *Windows app* workflow on GitHub runs the tests on Windows, builds
-`cktsim.exe`, simulates every example with it, and keeps it as the
-`cktsim-windows` download on the workflow run's page. It needs no Python.
-
-## Run the one-file copy
-
-[`dist/cktsim_app.py`](dist/cktsim_app.py) is the whole program in one file.
-With Python 3.11 or later:
-
-```bash
-python -m pip install PySide6 numpy scipy pyqtgraph
-python cktsim_app.py
-```
 
 ## Install from source
 
@@ -61,9 +66,17 @@ not supported yet. Everything runs at 27 °C.
 cktsim/core/   equations, parts and analyses (no Qt)
 cktsim/library/ symbols added to schemcap's, and default device models
 cktsim/ui/     schemcap's window plus the Results panel
-tools/         one-file builder
+tools/         one-file builder and release packaging
 tests/         closed-form, ngspice and window tests
 ```
+
+## Releases
+
+The *Windows app* workflow runs the tests on Windows, builds `cktsim.exe` and
+simulates every example with it on each push. Started by hand from the Actions
+page with **Draft a release** ticked, it also puts the files on a draft release
+with the notes from `docs/release-notes.md`. A draft is visible only to the
+repository's owners until someone publishes it.
 
 To add a part, write a stamp function in `cktsim/core/devices.py`.
 

@@ -3,10 +3,17 @@ name: Windows app
 on:
   push:
   workflow_dispatch:
+    inputs:
+      draft_release:
+        description: Draft a release (nothing is published)
+        type: boolean
+        default: false
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write  # to create the draft release
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -41,11 +48,22 @@ jobs:
             Remove-Item report.txt
           }
           Get-Item build/exe/cktsim.exe | Select-Object Name, Length
+      - name: Collect the release files
+        run: python tools/package_release.py build/exe/cktsim.exe build/release
       - uses: actions/upload-artifact@v4
         with:
           name: cktsim-windows
-          path: |
-            build/exe/cktsim.exe
-            LICENSE
-            docs/user-guide.md
-            examples/*.schx
+          path: build/release
+      - name: Put the files on a draft release
+        if: inputs.draft_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v" + (python -c "import cktsim; print(cktsim.__version__)")
+          $found = gh release list --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $tag
+          if ($found -and -not $found.isDraft) { throw "$tag is already published; raise the version" }
+          if ($found) { gh release delete $tag --yes }
+          gh release create $tag --draft --target main --title "cktsim $($tag.Substring(1))" `
+            --notes-file build/release/notes.md (Get-Item build/release/*.zip) build/release/cktsim_app.py
+          if ($LASTEXITCODE) { throw "could not create the draft" }

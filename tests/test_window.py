@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from cktsim import __version__
 from cktsim.ui.main_window import SimulatorWindow
 from cktsim.ui.results import readable
 
@@ -97,3 +98,10 @@ def test_a_long_run_can_be_cancelled(window, monkeypatch):
     window.directives.text.setPlainText(".tran 10")
     assert not window.simulate()
     assert "stopped" in window.results.message.text()
+
+
+def test_about_names_the_simulator(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr("cktsim.ui.main_window.QMessageBox.about", lambda *args: shown.append(args))
+    window.show_about()
+    assert "cktsim" in shown[0][2] and __version__ in shown[0][2]
