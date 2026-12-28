@@ -39,6 +39,8 @@ Type one or more of these lines in the **Simulation** panel:
 
 In `.tran`, an RF port acts as a resistor of its impedance.
 
+A new RF port takes its port number from its reference, so P3 is port 3. The number follows when the reference changes, unless you have typed a different one.
+
 ## Read the results
 
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.

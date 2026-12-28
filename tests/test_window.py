@@ -1,5 +1,9 @@
 import numpy as np
 import pytest
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtWidgets import QGraphicsSceneMouseEvent
+from schemcap.core.edits import place_component, set_properties
+from schemcap.core.model import Schematic
 
 from cktsim import __version__
 from cktsim.ui.main_window import SimulatorWindow
@@ -130,3 +134,56 @@ def test_schemcaps_remembered_mode_is_not_used(qtbot, lib):
         assert win.symbol_mode.id == "cktsim"
     finally:
         settings.remove("symbolMode") if before is None else settings.setValue("symbolMode", before)
+
+
+@pytest.fixture
+def empty(qtbot, lib):
+    win = SimulatorWindow(lib, offer_recovery=False)
+    qtbot.addWidget(win)
+    win._confirm_discard = lambda: True
+    return win
+
+
+def port_numbers(win):
+    return {c.refdes: c.props["num"] for c in win.doc.schematic.components.values() if c.symbol_id == "rfport"}
+
+
+def click(win, x, y):
+    event = QGraphicsSceneMouseEvent(QEvent.GraphicsSceneMousePress)
+    event.setButton(Qt.LeftButton)
+    event.setScenePos(QPointF(x, y))
+    win.scene.mousePressEvent(event)
+
+
+def test_placed_rf_ports_are_numbered_like_their_references(empty):
+    empty.scene.start_place("rfport")
+    for n in (1, 2, 3):
+        ghost = empty.scene._ghost.comp
+        assert (ghost.refdes, ghost.props["num"]) == (f"P{n}", str(n))  # the outline under the mouse
+        click(empty, 100 * n, 0)
+    empty.scene.place_at("rfport", QPointF(400, 0))  # dragged from the list
+    assert port_numbers(empty) == {"P1": "1", "P2": "2", "P3": "3", "P4": "4"}
+    empty.doc.undo()
+    empty.doc.redo()
+    assert port_numbers(empty)["P4"] == "4"
+
+
+def test_pasted_and_renamed_rf_ports(empty):
+    empty.scene.place_at("rfport", QPointF(0, 0))
+    empty.scene.duplicate()
+    assert port_numbers(empty) == {"P1": "1", "P2": "2"}
+    first, second = empty.doc.schematic.components
+    empty.doc.edit("Rename", lambda s: set_properties(s, second, refdes="P7"))
+    assert port_numbers(empty) == {"P1": "1", "P7": "7"}
+    empty.annotate()
+    assert port_numbers(empty) == {"P1": "1", "P2": "2"}
+    empty.doc.edit("Number", lambda s: set_properties(s, first, props={"num": "5"}))
+    empty.doc.edit("Rename", lambda s: set_properties(s, first, refdes="P9"))
+    assert port_numbers(empty) == {"P9": "5", "P2": "2"}  # a typed number stays
+
+
+def test_restored_work_keeps_its_port_numbers(empty, lib):
+    saved = Schematic()
+    place_component(saved, lib, "rfport", 0, 0).props["num"] = "4"
+    empty.doc.edit("Restore", lambda s: s.__dict__.update(saved.__dict__))  # as schemcap does it
+    assert port_numbers(empty) == {"P1": "4"}

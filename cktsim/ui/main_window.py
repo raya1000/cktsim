@@ -11,11 +11,13 @@ from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
+from schemcap.ui.scene import PLACE
 
 from .. import __date__, __version__
 from ..core.analysis import simulate
 from ..core.devices import PARTS
 from ..core.errors import SimulationError
+from ..core.port_numbers import follow_references, match_number, references
 from ..core.transient import Cancelled
 from ..library import add_symbols
 from .results import ResultsPanel
@@ -35,6 +37,28 @@ class SimulatorWindow(MainWindow):
         self.results_dock.hide()
         self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot the results")
         self.act_sim_python.setVisible(False)  # schemcap's setting for its external simulator
+        self._number_rf_ports()
+
+    def _number_rf_ports(self) -> None:
+        """Make each RF port's number follow its reference, in every edit and in the outline shown while placing."""
+        edit, update_ghost = self.doc.edit, self.scene._update_ghost
+
+        def numbered_edit(description, fn):
+            def run(sch):
+                parts, before = sch.components, references(sch)
+                result = fn(sch)
+                if sch.components is parts:  # else a whole saved sheet was restored: keep its numbers
+                    follow_references(sch, before, self.library)
+                return result
+            return edit(description, run)
+
+        def numbered_ghost():
+            if self.scene._ghost:
+                match_number(self.scene._ghost.comp, self.library)
+            update_ghost()
+
+        self.doc.edit, self.scene._update_ghost = numbered_edit, numbered_ghost
+        self.scene.modeChanged.connect(lambda mode: self.scene._update_ghost() if mode == PLACE else None)
 
     def symbol_modes(self) -> tuple[SymbolMode, ...]:
         """What "Symbols for" offers: the parts this version can simulate, or every symbol."""
