@@ -75,6 +75,23 @@ When something cannot be read, the message names the line and the window selects
 - **S-parameters:** shown when the circuit has RF ports numbered 1, 2 and so on, with an `.ac` line. **Save Touchstone File** writes an `.sNp` file.
 - **Operating point:** every DC voltage, and each device's bias.
 
+### Cursor and markers
+
+Move the mouse over a plot to read every ticked curve at that frequency or time. The values are on the lines drawn between the simulated points, so ask for more points per decade if you need them closer.
+
+Markers **M1** to **M6** stay in place, with their values in a table below the plots. Type in a box and press Enter:
+
+| In the box | Where the marker goes |
+| --- | --- |
+| `1k`, `10Meg` or `10MHz` | At that frequency. In the Transient tab, `2.5m` is 2.5 ms. `M` alone is milli, as in SPICE. |
+| `OUT=-3` | At the first place, from the left, where OUT crosses -3. This is dB in the AC and S-parameters tabs, and volts or amperes in the Transient tab. |
+| `OUT=-3:2` | At the second place. |
+
+- **Level**, to the right of the boxes, fills the next empty box for you. Press **Add** again for the next place the curve crosses the level.
+- After another **F9**, a level marker moves to where the new curve crosses the level.
+- For S-parameters the table also gives the VSWR and input impedance (Zin) of a port when its reflection, such as S11, is ticked, and the group delay of the others, such as S21. The delay shows a dash where the phase changes too fast between points to tell.
+- Markers are not saved with the schematic.
+
 Drag to pan a plot, use the wheel to zoom, and right-click for more, including export.
 
 ## Special parts

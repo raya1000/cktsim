@@ -58,6 +58,10 @@ circuits with diodes or transistors always show it.
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be saved as a Touchstone file.
 
+**Markers and cursor.** Move the mouse over a plot to read its curves. Type a
+frequency, a time or a level such as `OUT=-3` in the boxes M1 to M6 to place
+markers, whose values are listed below the plots.
+
 **Device models.** Diodes and transistors name a model, such as `2N3904`. The
 names that schemcap's symbols start with have approximate built-in models in
 `cktsim/library/semiconductors.lib`. For design work, list the maker's model
