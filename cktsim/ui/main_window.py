@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, Qt
-from PySide6.QtWidgets import QApplication, QProgressDialog
+from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
+from schemcap import __version__ as editor_version
 from schemcap.core.netlist import build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
 
+from .. import __date__, __version__
 from ..core.analysis import simulate
 from ..core.errors import SimulationError
 from ..core.transient import Cancelled
@@ -36,6 +38,15 @@ class SimulatorWindow(MainWindow):
         super().reload_library()  # reads schemcap's and the user's symbols only
         add_symbols(self.library)
         self.palette.rebuild()
+
+    def show_about(self) -> None:
+        QMessageBox.about(self, f"About {APP_NAME}", (
+            f"<b>{APP_NAME} (cktsim)</b><br>Revision {__version__}<br>Revision date: {__date__}"
+            f"<br>Editor: schemcap {editor_version}"
+            "<p>Developed by Ray Anderson WB6TPU with assistance from Claude.ai<br>"
+            "Copyright (C) 2026 Raymond E. Anderson</p>"
+            "<p>Free software under the GNU GPL, version 3 or later, with no warranty.<br>"
+            '<a href="https://github.com/raya1000/cktsim">Source code</a></p>'))
 
     def simulate(self) -> bool:
         """Replaces schemcap's Simulate (F9), which starts a separate program."""
