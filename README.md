@@ -22,6 +22,10 @@ python cktsim_app.py
 
 The [user guide](docs/user-guide.md) starts from a blank page.
 
+**From a SPICE netlist:** choose **File > Open SPICE Netlist**, or start the
+program with a `.cir` file, and press F9. No schematic is needed. Try
+`examples/op_amp_filter.cir`.
+
 ## What it does
 
 **What works:** AC analysis, S-parameters, transient analysis and the DC operating point, for
@@ -58,8 +62,8 @@ They can be saved as a Touchstone file.
 names that schemcap's symbols start with have approximate built-in models in
 `cktsim/library/semiconductors.lib`. For design work, list the maker's model
 file under Model files in the Simulation panel. `.model` lines are read
-(diode, Gummel-Poon, MOSFET level 1 and JFET); `.subckt` and VDMOS models are
-not supported yet. Everything runs at 27 °C.
+(diode, Gummel-Poon, MOSFET level 1 and JFET); VDMOS models are not supported
+yet, and `.subckt` models work in netlists only. Everything runs at 27 °C.
 
 ## Layout
 
@@ -78,6 +82,9 @@ simulates every example with it on each push. Started by hand from the Actions
 page with **Draft a release** ticked, it also puts the files on a draft release
 with the notes from `docs/release-notes.md`. A draft is visible only to the
 repository's owners until someone publishes it.
+
+`cktsim/core/spice.py` turns a netlist into the same `Circuit` that a schematic
+gives, so both use the same equations.
 
 To add a part, write a stamp function in `cktsim/core/devices.py`.
 

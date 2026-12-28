@@ -34,7 +34,7 @@ jobs:
       - name: Simulate every example with the finished program
         shell: pwsh
         run: |
-          foreach ($file in Get-ChildItem examples/*.schx) {
+          foreach ($file in Get-ChildItem examples/* -Include *.schx, *.cir) {
             $run = Start-Process build/exe/cktsim.exe -ArgumentList '--self-test', $file.FullName, "$pwd/report.txt" -PassThru
             if (-not $run.WaitForExit(120000)) {
               Get-Process cktsim | Format-List Id, MainWindowTitle, CPU

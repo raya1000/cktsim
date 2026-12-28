@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from schemcap.core.values import parse_value
@@ -28,10 +28,23 @@ USED = {
     "NJF": "VTO BETA B LAMBDA RD RS CGS CGD PB IS FC",
 }
 # no effect here: noise, temperature laws (everything runs at 27 C), and catalogue data
+# read here, but they only matter for a MOSFET whose netlist line gives its junction areas
+PER_AREA = {"NMOS": "CJ MJ CJSW MJSW JS RSH".split()}
 HARMLESS = set("KF AF EG XTI XTB TBV1 TBV2 TRS1 TRS2 TIKF TRE1 TRC1 TRB1 VTOTC BETATCE LEVEL "
                "MFG TYPE IAVE VPK IRMS ICRATING VCEO VDS RON QG T_MEASURED T_ABS W L "
-               # per-area terms: the symbols give no junction area, so these come to nothing
+               # per-area terms of a diode or JFET line, which has no such areas
                "CJ CJSW MJ MJSW JS JSSW RSH NRD NRS".split())
+
+
+# for devices in parallel: what goes up with their number, what goes down, and the defaults of those that have one
+SCALED = {
+    "D": ("IS ISR IKF CJO IBV", "RS"),
+    "NPN": ("IS ISE ISC IKF IKR IRB ITF CJE CJC CJS", "RB RBM RC RE"),
+    "NMOS": ("COUNT IS CBD CBS", "RD RS RSH"),
+    "NJF": ("BETA IS CGS CGD", "RD RS"),
+}
+DEFAULTS = {"D": {"IS": 1e-14, "IBV": 1e-3}, "NPN": {"IS": 1e-16}, "NMOS": {"IS": 1e-14, "COUNT": 1.0},
+            "NJF": {"IS": 1e-14, "BETA": 1e-4}}
 
 
 @dataclass
@@ -43,6 +56,18 @@ class Model:
 
     def get(self, key: str, default: float = 0.0) -> float:
         return self.params.get(key, default)
+
+    def scaled(self, count: float) -> Model:
+        """The model of ``count`` such devices in parallel."""
+        if count == 1:
+            return self
+        if count <= 0:
+            raise SimulationError(f"A device with the model {self.name} has an area or multiplier that is not above zero.")
+        more, less = SCALED[FAMILY[self.kind]]
+        params = {**DEFAULTS[FAMILY[self.kind]], **self.params}
+        for keys, factor in ((more, count), (less, 1 / count)):
+            params.update({k: params[k] * factor for k in keys.split() if k in params})
+        return replace(self, params=params)
 
 
 def _logical_lines(text: str) -> list[str]:
@@ -85,7 +110,7 @@ class ModelLibrary:
             for key, value in _PARAM.findall(m.group(3)):
                 key = ALIASES[family].get(key.upper(), key.upper())
                 number = parse_value(value)
-                if key in USED[family].split() and number is not None:
+                if key in USED[family].split() + PER_AREA.get(family, []) and number is not None:
                     params[key] = number
                 elif key == "TNOM" and number == 27 or key in HARMLESS and key not in USED[family].split():
                     continue

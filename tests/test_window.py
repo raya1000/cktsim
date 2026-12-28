@@ -98,7 +98,7 @@ def test_transient_tab(qtbot, lib):
 
 
 def test_a_long_run_can_be_cancelled(window, monkeypatch):
-    monkeypatch.setattr("cktsim.ui.main_window.QProgressDialog.wasCanceled", lambda self: True)
+    monkeypatch.setattr("cktsim.ui.common.QProgressDialog.wasCanceled", lambda self: True)
     window.directives.text.setPlainText(".tran 10")
     assert not window.simulate()
     assert "stopped" in window.results.message.text()

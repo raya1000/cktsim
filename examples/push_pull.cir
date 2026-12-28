@@ -1,0 +1,18 @@
+Push-pull output stage with crossover distortion
+* Vbias=0 shows the dead zone around zero volts; try 0.65 to remove most of it.
+.param vbias=0
+
+Vcc  vcc  0    12
+Vee  vee  0   -12
+Vin  in   0    SIN(0 5 1k)
+Vb1  b1   in   {vbias}
+Vb2  in   b2   {vbias}
+Q1   vcc  b1  out  qn
+Q2   vee  b2  out  qp
+RL   out  0    100
+
+.model qn NPN(IS=50f BF=120 VAF=80 RB=2 RC=0.2 CJE=80p CJC=30p TF=1n)
+.model qp PNP(IS=50f BF=100 VAF=60 RB=2 RC=0.2 CJE=90p CJC=40p TF=1.5n)
+
+.tran 5u 3m
+.end

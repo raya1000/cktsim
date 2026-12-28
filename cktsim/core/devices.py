@@ -9,6 +9,7 @@ with no path to ground. ``dc_ties`` is the same at DC, where it differs.
 
 from __future__ import annotations
 
+import cmath
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,8 +21,8 @@ from schemcap.core.values import parse_value
 
 from .errors import SimulationError
 from .mna import GROUND, Port, System
-from .semiconductors import Bipolar, Diode, Jfet, Mosfet
-from .waves import Constant, PiecewiseLinear, Sine, pulse
+from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet
+from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
 
 
 @dataclass(frozen=True)
@@ -32,18 +33,25 @@ class Part:
 
 
 PARTS: dict[str, Part] = {}
+NETLIST_PARTS: dict[str, Part] = {}  # parts that only a SPICE netlist can ask for: they have no symbol
 
 
-def part(*types: str, ties: tuple[tuple[int, ...], ...] = ((1, 2),), dc_ties: tuple[tuple[int, ...], ...] | None = None):
+def part(*types: str, ties: tuple[tuple[int, ...], ...] = ((1, 2),), dc_ties: tuple[tuple[int, ...], ...] | None = None,
+         table: dict[str, Part] = PARTS):
     def register(fn):
         for t in types:
-            PARTS[t] = Part(fn, ties, ties if dc_ties is None else dc_ties)
+            table[t] = Part(fn, ties, ties if dc_ties is None else dc_ties)
         return fn
     return register
 
 
 def part_type(el: Element) -> str:
     return el.netlist.get("type") or el.symbol_id
+
+
+def find_part(el: Element) -> Part | None:
+    kind = part_type(el)
+    return PARTS.get(kind) or NETLIST_PARTS.get(kind)
 
 
 def number(el: Element, key: str, default: float | None = None) -> float:
@@ -165,11 +173,22 @@ def waveform(el: Element, default_edge: float) -> tuple[float, Constant]:
 
     The DC level of a sine is its offset, whatever the phase; of a pulse or a
     list of points, the first value. ``default_edge`` replaces a pulse edge of zero.
+
+    A netlist's source names its waveform in ``waveform``, and its DC level in ``dc``. Without a DC level it
+    has the value its waveform takes at time zero, as in SPICE.
     """
-    kind = part_type(el)
+    kind = el.props.get("waveform")
+    if not kind:
+        return _waveform(el, part_type(el), default_edge)
+    _level, wave = _waveform(el, kind, default_edge)
+    return number(el, "dc", wave(0.0)), wave
+
+
+def _waveform(el: Element, kind: str, default_edge: float) -> tuple[float, Constant]:
     if kind == "vsin":
         offset = number(el, "offset", 0.0)
-        return offset, Sine(offset, number(el, "amplitude", 0.0), number(el, "freq", 0.0), number(el, "phase", 0.0))
+        return offset, Sine(offset, number(el, "amplitude", 0.0), number(el, "freq", 0.0), number(el, "phase", 0.0),
+                            number(el, "td", 0.0), number(el, "damping", 0.0))
     if kind == "vpulse":
         v1 = number(el, "v1", 0.0)
         rise, fall = (number(el, key, 0.0) or default_edge for key in ("tr", "tf"))
@@ -177,20 +196,33 @@ def waveform(el: Element, default_edge: float) -> tuple[float, Constant]:
                          number(el, "pw", math.inf), number(el, "per", math.inf) or math.inf)
     if kind == "vpwl":
         points = _points(el)
-        return points[0][1], PiecewiseLinear(points)
+        return points[0][1], PiecewiseLinear(points, delay=number(el, "td", 0.0))
+    if kind == "exp":
+        v1, rise_at = number(el, "v1"), number(el, "td1", 0.0)
+        return v1, Exponential(v1, number(el, "v2"), rise_at, number(el, "tau1", 0.0) or default_edge,
+                               number(el, "td2", rise_at + default_edge), number(el, "tau2", 0.0) or default_edge)
+    if kind == "sffm":
+        offset = number(el, "offset")
+        return offset, FrequencyModulated(offset, number(el, "amplitude"), number(el, "freq"), number(el, "index"),
+                                          number(el, "signal"))
     level = number(el, "value")
     return level, Constant(level)
 
 
+def _ac(el: Element) -> complex:
+    """The AC magnitude, with the phase that a netlist can give."""
+    return cmath.rect(number(el, "ac", 0.0), math.radians(number(el, "ac_phase", 0.0)))
+
+
 @part("vdc", "vsin", "vpulse", "vpwl")
 def voltage_source(el: Element, s: System) -> None:
-    _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0), *waveform(el, s.default_edge))
+    _voltage(s, el.refdes, *nodes(el, s), _ac(el), *waveform(el, s.default_edge))
 
 
 @part("idc", ties=())  # an ideal current source does not fix a voltage
 def current_source(el: Element, s: System) -> None:
     a, b = nodes(el, s)  # current flows from pin 1 through the source to pin 2, as in SPICE
-    ac, (dc, wave) = number(el, "ac", 0.0), waveform(el, s.default_edge)
+    ac, (dc, wave) = _ac(el), waveform(el, s.default_edge)
     for node, sign in ((a, -1), (b, 1)):
         s.add_b(node, sign * ac)
         s.add_source(node, dc, wave, sign)
@@ -199,7 +231,7 @@ def current_source(el: Element, s: System) -> None:
 @part("rfport")
 def rf_port(el: Element, s: System) -> None:
     """A source with the port's AC magnitude behind the port impedance."""
-    i = _voltage(s, el.refdes, *nodes(el, s), number(el, "ac", 0.0))
+    i = _voltage(s, el.refdes, *nodes(el, s), _ac(el))
     z0 = positive(el, "z0")
     s.add_g(i, i, -z0)
     s.ports.append(Port(el.refdes, el.props.get("num", "").strip(), z0, *nodes(el, s), i))
@@ -237,6 +269,40 @@ def cccs(el: Element, s: System) -> None:
     gain = number(el, "gain")
     s.add_g(a, control, gain)
     s.add_g(b, control, -gain)
+
+
+def _controls(el: Element, s: System) -> list[tuple[int, float]]:
+    """What sets a netlist's controlled source, as (unknown, gain) pairs.
+
+    ``gains`` has a number for each controlling voltage (pins 3-4, 5-6 and so on), or for each voltage
+    source in ``sources`` whose current controls it.
+    """
+    gains = [float(g) for g in el.props["gains"].split()]
+    sources = el.props.get("sources", "").split()
+    if sources:
+        return [(s.branch_row(name), gain) for name, gain in zip(sources, gains, strict=True)]
+    pins = nodes(el, s)[2:]
+    return [pair for plus, minus, gain in zip(pins[::2], pins[1::2], gains, strict=True)
+            for pair in ((plus, gain), (minus, -gain))]
+
+
+@part("linear_voltage", table=NETLIST_PARTS)
+def linear_voltage(el: Element, s: System) -> None:
+    """SPICE's E and H: a constant plus a sum of gains times voltages, or currents."""
+    a, b = nodes(el, s)[:2]
+    i = _voltage(s, el.refdes, a, b, dc=number(el, "constant", 0.0))
+    for unknown, gain in _controls(el, s):
+        s.add_g(i, unknown, -gain)
+
+
+@part("linear_current", ties=(), table=NETLIST_PARTS)
+def linear_current(el: Element, s: System) -> None:
+    """SPICE's G and F: the same as a current, from pin 1 through the source to pin 2."""
+    constant = number(el, "constant", 0.0)
+    for node, sign in zip(nodes(el, s)[:2], (1, -1), strict=True):
+        s.add_dc(node, -sign * constant)
+        for unknown, gain in _controls(el, s):
+            s.add_g(node, unknown, sign * gain)
 
 
 @part("opamp", ties=((3, 0),))
@@ -391,7 +457,8 @@ def coupled_lines(el: Element, s: System) -> None:
 
 # -- semiconductors ------------------------------------------------------------------
 def _model(el: Element, s: System, kind: str):
-    return s.models.find(el.refdes, el.props.get("model", ""), kind)
+    """The part's model. A netlist can ask for ``area`` such devices in parallel."""
+    return s.models.find(el.refdes, el.props.get("model", ""), kind).scaled(number(el, "area", 1.0))
 
 
 @part("diode", "zener", "led", "varactor", "pin_diode")
@@ -422,4 +489,17 @@ def jfet(el: Element, s: System) -> None:
     s.devices.append(Jfet(el.refdes, _model(el, s, part_type(el).upper()), s, *nodes(el, s)))
 
 
-SEMICONDUCTORS = {t for t, p in PARTS.items() if p.stamp in (diode, diode_bridge, bipolar, mosfet, jfet)}
+@part("bipolar_with_substrate", ties=((1, 2, 3),), table=NETLIST_PARTS)
+def bipolar_with_substrate(el: Element, s: System) -> None:
+    s.devices.append(Bipolar(el.refdes, _model(el, s, el.props["kind"]), s, *nodes(el, s)))
+
+
+@part("mosfet_with_body", ties=((1, 3, 4),), table=NETLIST_PARTS)
+def mosfet_with_body(el: Element, s: System) -> None:
+    size = Geometry(**{key: number(el, key) for key in ("width", "length", "drain_area", "source_area", "drain_edge",
+                                                        "source_edge", "drain_squares", "source_squares") if key in el.props})
+    s.devices.append(Mosfet(el.refdes, _model(el, s, el.props["kind"]), s, *nodes(el, s), size))
+
+
+SEMICONDUCTORS = {t for t, p in (PARTS | NETLIST_PARTS).items() if p.stamp in (diode, diode_bridge, bipolar, mosfet, jfet,
+                                                                              bipolar_with_substrate, mosfet_with_body)}

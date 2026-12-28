@@ -21,12 +21,52 @@ class Constant:
 
 
 class Sine(Constant):
-    def __init__(self, offset: float, amplitude: float, freq: float, phase_deg: float = 0.0):
+    """Until ``delay`` it holds its starting value; ``damping`` is the rate of decay after that, in 1/s."""
+
+    def __init__(self, offset: float, amplitude: float, freq: float, phase_deg: float = 0.0, delay: float = 0.0,
+                 damping: float = 0.0):
         self.offset, self.amplitude, self.w, self.phase = offset, amplitude, 2 * math.pi * freq, math.radians(phase_deg)
+        self.delay, self.damping = delay, damping
         self.fastest = 1 / freq if freq > 0 and amplitude else math.inf
 
     def __call__(self, t: float) -> float:
-        return self.offset + self.amplitude * math.sin(self.w * t + self.phase)
+        t = max(0.0, t - self.delay) if self.delay else t
+        decay = math.exp(-self.damping * t) if self.damping else 1.0
+        return self.offset + self.amplitude * math.sin(self.w * t + self.phase) * decay
+
+    def next_break(self, t: float) -> float:
+        return self.delay if t < self.delay else math.inf
+
+
+class FrequencyModulated(Constant):
+    """SPICE's SFFM: a sine whose phase swings by ``index`` radians at the ``signal`` frequency."""
+
+    def __init__(self, offset: float, amplitude: float, carrier: float, index: float, signal: float):
+        self.offset, self.amplitude, self.index = offset, amplitude, index
+        self.wc, self.ws = 2 * math.pi * carrier, 2 * math.pi * signal
+        highest = abs(carrier) + abs(index * signal)
+        self.fastest = 1 / highest if highest and amplitude else math.inf
+
+    def __call__(self, t: float) -> float:
+        return self.offset + self.amplitude * math.sin(self.wc * t + self.index * math.sin(self.ws * t))
+
+
+class Exponential(Constant):
+    """SPICE's EXP: from ``v1`` towards ``v2`` after ``rise_at``, and back again after ``fall_at``."""
+
+    CURVE = (0, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.4, 2, 2.7, 3.5, 5, 7, 10)  # time constants; points that show the bend
+
+    def __init__(self, v1: float, v2: float, rise_at: float, rise_tau: float, fall_at: float, fall_tau: float):
+        self.v1, self.swing = v1, v2 - v1
+        self.steps = ((rise_at, rise_tau, 1), (fall_at, fall_tau, -1))
+        self.breaks = sorted({at + k * tau for at, tau, _sign in self.steps for k in self.CURVE})
+
+    def __call__(self, t: float) -> float:
+        return self.v1 + self.swing * sum(sign * -math.expm1((at - t) / tau) for at, tau, sign in self.steps if t > at)
+
+    def next_break(self, t: float) -> float:
+        i = bisect_right(self.breaks, t + 1e-12 * abs(t))
+        return self.breaks[i] if i < len(self.breaks) else math.inf
 
 
 class PiecewiseLinear(Constant):
