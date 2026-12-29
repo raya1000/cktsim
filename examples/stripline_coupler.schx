@@ -1,0 +1,807 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Stripline directional coupler, 10 dB at 2 GHz",
+  "components": [
+    {
+      "id": "7b034ead317a",
+      "symbol": "scoupled",
+      "at": [
+        200,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS1",
+      "props": {
+        "subst": "Subst1",
+        "w": "0.67mm",
+        "l": "19.89mm",
+        "s": "0.165mm"
+      }
+    },
+    {
+      "id": "9072d9fd7b96",
+      "symbol": "rfport",
+      "at": [
+        40,
+        20
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "868e9e589511",
+      "symbol": "ground",
+      "at": [
+        40,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "cea88b8277af",
+      "symbol": "rfport",
+      "at": [
+        360,
+        20
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "8a5365d6e994",
+      "symbol": "ground",
+      "at": [
+        360,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "6a4177d18388",
+      "symbol": "rfport",
+      "at": [
+        100,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P3",
+      "props": {
+        "num": "3",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "60e758b2481f",
+      "symbol": "ground",
+      "at": [
+        100,
+        100
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "34a212daa450",
+      "symbol": "rfport",
+      "at": [
+        300,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P4",
+      "props": {
+        "num": "4",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "584816bbee3d",
+      "symbol": "ground",
+      "at": [
+        300,
+        100
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "735643a9db5b",
+      "symbol": "ssubstrate",
+      "at": [
+        200,
+        -140
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "Subst1",
+      "props": {
+        "er": "3.55",
+        "b": "1.6mm",
+        "t": "35um",
+        "tand": "0.0027",
+        "rho": "1.72e-8",
+        "h1": ""
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "ec1c23defd5d",
+      "points": [
+        [
+          160,
+          -20
+        ],
+        [
+          40,
+          -20
+        ]
+      ]
+    },
+    {
+      "id": "dd4bb7a4c349",
+      "points": [
+        [
+          240,
+          -20
+        ],
+        [
+          360,
+          -20
+        ]
+      ]
+    },
+    {
+      "id": "77b9cca5b4f4",
+      "points": [
+        [
+          160,
+          20
+        ],
+        [
+          100,
+          20
+        ]
+      ]
+    },
+    {
+      "id": "c6d38b41700b",
+      "points": [
+        [
+          240,
+          20
+        ],
+        [
+          300,
+          20
+        ]
+      ]
+    }
+  ],
+  "directives": ".ac lin 201 0.5G 3.5G",
+  "modelFiles": [],
+  "symbols": {
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    },
+    "scoupled": {
+      "id": "scoupled",
+      "name": "Stripline coupled lines",
+      "category": "Stripline",
+      "refPrefix": "MS",
+      "description": "Pair of edge-coupled strips midway between two ground planes: 1-2 is one line, 4-3 the other. Names a Stripline substrate.",
+      "labelAt": [
+        0,
+        38
+      ],
+      "graphics": [
+        {
+          "type": "poly",
+          "points": [
+            [
+              -24,
+              -6
+            ],
+            [
+              -16,
+              -14
+            ],
+            [
+              24,
+              -14
+            ],
+            [
+              16,
+              -6
+            ]
+          ],
+          "fill": true
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              -24,
+              14
+            ],
+            [
+              -16,
+              6
+            ],
+            [
+              24,
+              6
+            ],
+            [
+              16,
+              14
+            ]
+          ],
+          "fill": true
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -40,
+              -20
+            ],
+            [
+              -40,
+              -10
+            ],
+            [
+              -20,
+              -10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              40,
+              -20
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              20,
+              -10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -40,
+              20
+            ],
+            [
+              -40,
+              10
+            ],
+            [
+              -20,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              40,
+              20
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              20,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -28,
+              -26
+            ],
+            [
+              28,
+              -26
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -28,
+              26
+            ],
+            [
+              28,
+              26
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -40,
+            -20
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            40,
+            -20
+          ]
+        },
+        {
+          "number": 3,
+          "name": "3",
+          "at": [
+            40,
+            20
+          ]
+        },
+        {
+          "number": 4,
+          "name": "4",
+          "at": [
+            -40,
+            20
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w",
+          "label": "Width",
+          "default": "1mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "l",
+          "label": "Length",
+          "default": "10mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "s",
+          "label": "Spacing",
+          "default": "0.5mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "ssubstrate": {
+      "id": "ssubstrate",
+      "name": "Stripline substrate",
+      "category": "Stripline",
+      "refPrefix": "Subst",
+      "pinless": true,
+      "description": "Two ground planes and what is between them, for the stripline parts that name it. It has no pins.",
+      "labelAt": [
+        0,
+        22
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              -30,
+              -12
+            ],
+            [
+              30,
+              -12
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -30,
+              12
+            ],
+            [
+              30,
+              12
+            ]
+          ]
+        },
+        {
+          "type": "rect",
+          "at": [
+            -30,
+            -12
+          ],
+          "size": [
+            60,
+            24
+          ],
+          "fill": false
+        },
+        {
+          "type": "rect",
+          "at": [
+            -12,
+            -2
+          ],
+          "size": [
+            24,
+            4
+          ],
+          "fill": true
+        }
+      ],
+      "pins": [],
+      "props": [
+        {
+          "key": "er",
+          "label": "Relative permittivity",
+          "default": "4.4",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "b",
+          "label": "Distance between the planes",
+          "default": "1.6mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "t",
+          "label": "Metal thickness",
+          "default": "35um",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "tand",
+          "label": "Loss tangent",
+          "default": "0.02",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "rho",
+          "label": "Metal resistivity",
+          "default": "1.72e-8",
+          "unit": "Ω·m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "h1",
+          "label": "Lower plane to strip (blank = midway)",
+          "default": "",
+          "unit": "m",
+          "numeric": true
+        }
+      ],
+      "netlist": {}
+    }
+  }
+}

@@ -3,7 +3,7 @@
 The unknowns are the node voltages, then one current for every branch whose
 current cannot be written in terms of voltages (voltage sources, inductors).
 The equations are ``(G + jw C + D(w)) x = b``, where D holds the terms delayed
-by transmission lines. At DC the nonlinear devices make them ``G x + i(x) = b``,
+by transmission lines, and those of lossy lines, which are worked out for each frequency. At DC the nonlinear devices make them ``G x + i(x) = b``,
 solved by Newton iteration in :mod:`dc`; their slopes at that point then join
 G and C for the AC solution. Row and column ``GROUND`` are dropped.
 """
@@ -42,6 +42,8 @@ class System:
         self._g: list[tuple[int, int, float]] = []
         self._c: list[tuple[int, int, float]] = []
         self._d: list[tuple[int, int, float, float]] = []
+        self._varying: list[tuple[int, int, Callable[[np.ndarray], np.ndarray]]] = []  # AC only: value at each frequency
+        self._still: list[tuple[int, int, float, float]] = []  # DC and transient only, as in _d
         self._b: dict[int, complex] = {}  # AC sources
         self._dc: dict[int, float] = {}  # DC sources
         self.waves: list[tuple[int, float, Callable]] = []  # (row, factor, waveform): sources in the time domain
@@ -54,6 +56,8 @@ class System:
         self.ports: list[Port] = []
         self.default_edge = 1e-9  # for a pulse whose rise or fall time is zero
         self.models = None  # a ModelLibrary, for the parts that name a model
+        self.substrates: dict = {}  # name in small letters -> its part, for microstrip and stripline
+        self.lines: list = []  # the microstrip and stripline parts, as devices.PlanarLine
 
     @property
     def size(self) -> int:
@@ -99,6 +103,16 @@ class System:
         if row != GROUND and col != GROUND:
             self._d.append((row, col, value, delay))
 
+    def add_varying(self, row: int, col: int, values: Callable[[np.ndarray], np.ndarray]) -> None:
+        """In AC analysis, a term that ``values`` gives at each frequency. :meth:`add_still` stands in for it elsewhere."""
+        if row != GROUND and col != GROUND:
+            self._varying.append((row, col, values))
+
+    def add_still(self, row: int, col: int, value: float, delay: float = 0.0) -> None:
+        """Like :meth:`add_delayed`, but not in AC analysis."""
+        if row != GROUND and col != GROUND:
+            self._still.append((row, col, value, delay))
+
     def add_b(self, row: int, value: complex) -> None:
         if row != GROUND:
             self._b[row] = self._b.get(row, 0) + value
@@ -134,7 +148,7 @@ class System:
     # -- solving ---------------------------------------------------------------
     def dc_equations(self) -> tuple[csc_matrix, np.ndarray]:
         """The linear part at DC: capacitors open, inductors shorted, lines without delay."""
-        entries = self._g + [(r, c, v) for r, c, v, _t in self._d]
+        entries = self._g + [(r, c, v) for r, c, v, _t in self._d + self._still]
         rows, cols, vals = np.array(entries, float).reshape(-1, 3).T
         b = np.zeros(self.size)
         for row, value in self._dc.items():
@@ -147,13 +161,14 @@ class System:
         for matrix, entries in ((g, self._g), (c, self._c)):
             for row, col, value in entries:
                 matrix[row, col] += value
-        for row, col, value, delay in self._d:
+        delayed = self._d + self._still
+        for row, col, value, delay in delayed:
             if delay == 0:
                 g[row, col] += value
         b = np.zeros(self.size)
         for row, value in self._dc.items():
             b[row] = value - self._dc_waves.get(row, 0.0)
-        return g, c, b, [d for d in self._d if d[3] > 0]
+        return g, c, b, [d for d in delayed if d[3] > 0]
 
     def solve(self, freqs: np.ndarray, extra: np.ndarray | None = None) -> np.ndarray:
         """Solve at each frequency in Hz. Returns an array of shape (frequencies, unknowns, cases).
@@ -165,7 +180,9 @@ class System:
         entries += [(r, c, 0.0, v, 0.0, 0.0) for r, c, v in self._c]
         entries += [(r, c, 0.0, 0.0, v, t) for r, c, v, t in self._d]
         rows, cols, g, c, d, t = np.array(entries, float).reshape(-1, 6).T
-        where = (rows.astype(int), cols.astype(int))
+        where = (np.append(rows, [v[0] for v in self._varying]).astype(int),
+                 np.append(cols, [v[1] for v in self._varying]).astype(int))
+        varying = np.array([values(freqs) for _r, _c, values in self._varying]).reshape(-1, len(freqs))
         b = np.zeros(self.size, complex)
         for row, value in self._b.items():
             b[row] = value
@@ -173,7 +190,7 @@ class System:
         out = np.empty((len(freqs), *b.shape), complex)
         for k, f in enumerate(freqs):
             jw = 2j * np.pi * f
-            matrix = csc_matrix((g + jw * c + d * np.exp(-jw * t), where), shape=(self.size, self.size))
+            matrix = csc_matrix((np.append(g + jw * c + d * np.exp(-jw * t), varying[:, k]), where), shape=(self.size, self.size))
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("error", MatrixRankWarning)

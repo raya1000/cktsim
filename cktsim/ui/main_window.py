@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import Issue, build_circuit
+from schemcap.core.writers import TemplateError, get_writer
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
 from schemcap.ui.scene import PLACE
@@ -20,6 +21,7 @@ from ..core.expressions import ExpressionError
 from ..core.mega import meg_directives, meg_props
 from ..core.parameters import BRACES, Parameters
 from ..core.port_numbers import follow_references, match_number, references
+from ..core.spice_out import with_ideal_lines
 from ..library import add_symbols
 from .common import ABOUT, APP_NAME, Progress
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
@@ -131,7 +133,12 @@ class SimulatorWindow(MainWindow):
         self.doc.schematic = replace(drawn, directives=meg_directives(drawn.directives), components={
             i: replace(c, props=meg_props(c.props)) for i, c in drawn.components.items()})
         try:
-            return super()._netlist_text(writer_id)
+            if writer_id != "spice":
+                return super()._netlist_text(writer_id)
+            return get_writer(writer_id).write(with_ideal_lines(build_circuit(self.doc.schematic, self.library)))
+        except TemplateError as exc:
+            QMessageBox.critical(self, APP_NAME, f"Netlist error: {exc}")
+            return None
         finally:
             self.doc.schematic = drawn
 

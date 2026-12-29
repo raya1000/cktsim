@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import cmath
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations, pairwise
@@ -21,6 +22,7 @@ from schemcap.core.values import parse_value
 
 from .errors import SimulationError
 from .mna import GROUND, Port, System
+from .planar import LIGHT, Microstrip, Shape, Stripline, series_and_shunt
 from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet, Switch, SwitchLaw
 from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
 
@@ -391,20 +393,22 @@ def couple_inductors(elements: list[Element], s: System) -> None:
 
 
 # -- transmission lines ------------------------------------------------------------
-def _arrives(s: System, row: int, here, there, z0: float, delay: float) -> None:
+def _arrives(s: System, row: int, here, there, z0: float, delay: float, add=None) -> None:
     """V - z0 I at one end equals V + z0 I at the other end, ``delay`` earlier.
 
-    Each end is (voltage terms, current terms), as (unknown, factor) pairs.
+    Each end is (voltage terms, current terms), as (unknown, factor) pairs. ``add`` is
+    :meth:`System.add_delayed`, or :meth:`System.add_still` to leave AC analysis out.
     """
+    add = add or s.add_delayed
     (v, i), (v_far, i_far) = here, there
     for col, factor in v:
-        s.add_g(row, col, factor)
+        add(row, col, factor, 0.0)
     for col, factor in i:
-        s.add_g(row, col, -z0 * factor)
+        add(row, col, -z0 * factor, 0.0)
     for col, factor in v_far:
-        s.add_delayed(row, col, -factor, delay)
+        add(row, col, -factor, delay)
     for col, factor in i_far:
-        s.add_delayed(row, col, -z0 * factor, delay)
+        add(row, col, -z0 * factor, delay)
 
 
 def _port_current(s: System, name: str, a: int, b: int) -> int:
@@ -456,6 +460,152 @@ def coupled_lines(el: Element, s: System) -> None:
         far = [(p2, 1.0), (p4, sign)], [(i2, 1.0), (i4, sign)]
         _arrives(s, row_near, near, far, z0, delay)
         _arrives(s, row_far, far, near, z0, delay)
+
+
+# -- microstrip and stripline --------------------------------------------------------
+_UNIT = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(cm|in|inch|inches)\s*", re.IGNORECASE)
+_METERS = {"cm": 0.01, "in": 0.0254, "inch": 0.0254, "inches": 0.0254}
+SUBSTRATES = {"msubstrate": "microstrip", "ssubstrate": "stripline"}
+
+
+def length(el: Element, key: str, most: float = 0.1) -> float:
+    """A length in meters. Elsewhere units are ignored, but here 1cm and 0.5in must not be read as meters."""
+    found = _UNIT.fullmatch(el.props.get(key) or "")
+    value = float(found[1]) * _METERS[found[2].lower()] if found else number(el, key)
+    if value > most:
+        raise SimulationError(f"{el.refdes}: {key} is {value:g} meters. Lengths need a unit, such as 3mm, 20mil or 35um.")
+    if value < 0:
+        raise SimulationError(f"{el.refdes}: {key} must not be negative.")
+    return value
+
+
+def _size(el: Element, key: str, most: float = 0.1) -> float:
+    value = length(el, key, most)
+    if value == 0:
+        raise SimulationError(f"{el.refdes}: {key} must be greater than zero.")
+    return value
+
+
+@dataclass(frozen=True)
+class PlanarLine:
+    refdes: str
+    shape: Shape
+    length: float
+    resistivity: float = 0.0
+    tand: float = 0.0
+
+
+def _substrate(el: Element, s: System, kind: str) -> Element:
+    name = (el.props.get("subst") or "").strip()
+    found = s.substrates.get(name.lower())
+    if found is None:
+        raise SimulationError(f"{el.refdes}: there is no substrate called '{name}'. Place a {SUBSTRATES[kind]} substrate, and "
+                              "type its name as the part's Substrate.")
+    if part_type(found) != kind:
+        raise SimulationError(f"{el.refdes} needs a {SUBSTRATES[kind]} substrate, and {found.refdes} is a "
+                              f"{SUBSTRATES[part_type(found)]} substrate.")
+    return found
+
+
+def _material(el: Element) -> dict[str, float]:
+    er, tand, rho = number(el, "er"), number(el, "tand", 0.0), number(el, "rho", 0.0)
+    if er < 1:
+        raise SimulationError(f"{el.refdes}: er must be 1 or more.")
+    if min(tand, rho) < 0:
+        raise SimulationError(f"{el.refdes}: tand and rho must not be negative.")
+    return {"er": er, "tand": tand, "rho": rho}
+
+
+def planar_line(el: Element, s: System) -> PlanarLine:
+    """The dimensions of a microstrip or stripline part, or pair of lines, and of its substrate."""
+    kind = part_type(el)
+    width, long = _size(el, "w"), _size(el, "l", most=10)
+    gap = _size(el, "s") if kind in ("mcoupled", "scoupled") else None
+    if kind == "microstrip":  # it has its own permittivity and height, and no loss or metal thickness
+        shape = Microstrip(width, _material(el)["er"], 0.0, height=_size(el, "h"))
+        return PlanarLine(el.refdes, shape, long)
+    below = _substrate(el, s, "msubstrate" if kind in ("mline", "mcoupled") else "ssubstrate")
+    material, thickness = _material(below), length(below, "t")
+    if kind in ("mline", "mcoupled"):
+        shape = Microstrip(width, material["er"], thickness, gap, _size(below, "h"))
+    else:
+        spacing = _size(below, "b")
+        low = _size(below, "h1") if (below.props.get("h1") or "").strip() else None
+        if (low or 0.0) + thickness >= spacing:
+            raise SimulationError(f"{below.refdes}: the strip does not fit between the planes. Check b, t and h1.")
+        shape = Stripline(width, material["er"], thickness, gap, spacing, low)
+        if gap is not None and shape.off_center:
+            raise SimulationError(f"{el.refdes}: coupled striplines must lie midway between the planes. Leave h1 of "
+                                  f"{below.refdes} blank.")
+    return PlanarLine(el.refdes, shape, long, material["rho"], material["tand"])
+
+
+class _Waves:
+    """What the two ends of a lossy line do to each other, for each mode, at each frequency.
+
+    With sums and differences of the ends' voltages and currents, no term grows without limit: not at 0 Hz,
+    where a line with resistance has no finite impedance, nor at half a wavelength, nor with a very high loss.
+    """
+
+    def __init__(self, line: PlanarLine):
+        self.line = line
+        self.freqs = None
+        self.terms: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+
+    def term(self, mode: int, which: int, factor: float) -> Callable[[np.ndarray], np.ndarray]:
+        def values(freqs: np.ndarray) -> np.ndarray:
+            if self.freqs is not freqs:
+                self.freqs, self.terms = freqs, [self._terms(*both) for both in series_and_shunt(
+                    self.line.shape, freqs, self.line.resistivity, self.line.tand)]
+            return factor * self.terms[mode][which]
+        return values
+
+    def _terms(self, series: np.ndarray, shunt: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        travel = np.sqrt(series * shunt) * self.line.length
+        still = travel == 0
+        share = np.where(still, 1.0, -np.expm1(-travel) / np.where(still, 1.0, travel)) * self.line.length
+        return 1 + np.exp(-travel), series * share, shunt * share
+
+
+def _planar(s: System, line: PlanarLine, modes: list[tuple[int, int, tuple, tuple]]) -> None:
+    """``modes`` has the two rows to fill, and the near and far end as in :func:`_arrives`."""
+    s.lines.append(line)
+    waves = _Waves(line)
+    for n, (mode, (row, other, near, far)) in enumerate(zip(line.shape.modes(), modes, strict=True)):
+        delay = line.length * math.sqrt(mode.permittivity) / LIGHT
+        _arrives(s, row, near, far, mode.z, delay, s.add_still)
+        _arrives(s, other, far, near, mode.z, delay, s.add_still)
+        for end, sign in ((near, 1.0), (far, -1.0)):
+            for col, factor in end[0]:  # voltages
+                s.add_varying(row, col, waves.term(n, 2, factor))
+                s.add_varying(other, col, waves.term(n, 0, sign * factor))
+            for col, factor in end[1]:  # currents
+                s.add_varying(row, col, waves.term(n, 0, -factor))
+                s.add_varying(other, col, waves.term(n, 1, -sign * factor))
+
+
+@part("microstrip", "mline", "sline", ties=((1, 2, 0),), dc_ties=((1, 2),))
+def planar_single(el: Element, s: System) -> None:
+    a, b = nodes(el, s)
+    i, j = _port_current(s, f"{el.refdes} in", a, GROUND), _port_current(s, f"{el.refdes} out", b, GROUND)
+    _planar(s, planar_line(el, s), [(i, j, ([(a, 1.0)], [(i, 1.0)]), ([(b, 1.0)], [(j, 1.0)]))])
+
+
+@part("mcoupled", "scoupled", ties=((1, 2, 3, 4, 0),), dc_ties=((1, 2), (3, 4)))
+def planar_pair(el: Element, s: System) -> None:
+    """Lines 1-2 and 4-3."""
+    pins = nodes(el, s)
+    amps = [_port_current(s, f"{el.refdes} pin {n}", node, GROUND) for n, node in enumerate(pins, 1)]
+    p1, p2, p3, p4 = pins
+    i1, i2, i3, i4 = amps
+    _planar(s, planar_line(el, s), [
+        (row, other, ([(p1, 1.0), (p4, sign)], [(i1, 1.0), (i4, sign)]), ([(p2, 1.0), (p3, sign)], [(i2, 1.0), (i3, sign)]))
+        for sign, row, other in ((1.0, i1, i2), (-1.0, i4, i3))])
+
+
+@part(*SUBSTRATES, ties=())
+def substrate(el: Element, s: System) -> None:
+    """Has no pins; the lines look it up by name."""
 
 
 # -- semiconductors ------------------------------------------------------------------

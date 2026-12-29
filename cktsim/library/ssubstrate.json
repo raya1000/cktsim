@@ -1,0 +1,28 @@
+{
+  "id": "ssubstrate",
+  "name": "Stripline substrate",
+  "category": "Stripline",
+  "refPrefix": "Subst",
+  "pinless": true,
+  "description": "Two ground planes and what is between them, for the stripline parts that name it. It has no pins.",
+  "labelAt": [
+    0,
+    22
+  ],
+  "graphics": [
+    {"type": "line", "points": [[-30, -12], [30, -12]]},
+    {"type": "line", "points": [[-30, 12], [30, 12]]},
+    {"type": "rect", "at": [-30, -12], "size": [60, 24], "fill": false},
+    {"type": "rect", "at": [-12, -2], "size": [24, 4], "fill": true}
+  ],
+  "pins": [],
+  "props": [
+    {"key": "er", "label": "Relative permittivity", "default": "4.4", "numeric": true, "required": true, "show": true},
+    {"key": "b", "label": "Distance between the planes", "default": "1.6mm", "unit": "m", "numeric": true, "required": true, "show": true},
+    {"key": "t", "label": "Metal thickness", "default": "35um", "unit": "m", "numeric": true, "required": true, "show": true},
+    {"key": "tand", "label": "Loss tangent", "default": "0.02", "numeric": true, "required": true, "show": true},
+    {"key": "rho", "label": "Metal resistivity", "default": "1.72e-8", "unit": "Ω·m", "numeric": true, "required": true, "show": true},
+    {"key": "h1", "label": "Lower plane to strip (blank = midway)", "default": "", "unit": "m", "numeric": true}
+  ],
+  "netlist": {}
+}
