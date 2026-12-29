@@ -11,11 +11,19 @@ Draw a circuit, say what to simulate, and press **F9**.
 
 1. Click a part in the **Symbols** list, then click on the canvas. Press **R** to rotate, **Esc** to stop placing.
 2. Press **W**, or click a pin, to draw a wire.
-3. Double-click a part to change its values. `4.7k`, `100n` and `2.2Meg` all work. As in SPICE, `m` is milli and `Meg` is mega.
+3. Double-click a part to change its values. `4.7k`, `100n` and `2.2M` all work. `M` and `Meg` are both mega, and `m` is milli.
 4. Place at least one ground (**G**).
 5. Place net labels (**L**) on the points you care about. Labelled nets are plotted first.
 
 The list shows the parts cktsim can simulate. To draw with every symbol, set **Symbols for**, above the list, to **General**. Run Checks (**F7**) and **F9** then still work, and **F9** names any part it cannot simulate.
+
+### Capital M
+
+In a schematic, and in the marker boxes, `2M` is the same as `2Meg`: two million. `2m` is two thousandths. This holds for part values, expressions and the lines in the Simulation panel.
+
+- **Netlists and model files** keep the SPICE meaning: `M` and `m` are both milli, and mega is `Meg`. So do `.model` lines in the Simulation panel, which often come from a maker's file.
+- **Show or export a netlist**, and `M` is written as `Meg`, so other programs read the same value.
+- **Schematics from version 0.10 or earlier** that have a capital `M` for milli now give mega. Change it to `m`.
 
 ### Show node names
 
@@ -107,6 +115,7 @@ When something cannot be read, the message names the line and the window selects
 - Included files are looked up from the folder of the file that names them.
 - A model that the netlist does not define is taken from cktsim's approximate ones, if it is there, and the results say so.
 - SFFM is read as in SPICE3: offset, amplitude, carrier frequency, modulation index, signal frequency. Recent ngspice versions swap the two frequencies.
+- `M` is milli, in capitals too, as in every SPICE. Write `Meg` for mega.
 - `4k7` is read as 4.7k, as in LTspice. ngspice reads it as 4k.
 - Not supported yet: `.noise`, `.measure`, temperature sweeps, behavioral sources (B, and E or G with a formula or table), and digital parts.
 
@@ -136,7 +145,7 @@ To place one exactly, type in a box and press Enter:
 
 | In the box | Where the marker goes |
 | --- | --- |
-| `1k`, `10Meg` or `10MHz` | At that frequency. In the Transient tab, `2.5m` is 2.5 ms. `M` alone is milli, as in SPICE. |
+| `1k`, `10M` or `10MHz` | At that frequency. In the Transient tab, `2.5m` is 2.5 ms. `M` is mega, the same as `Meg`. |
 | `OUT=-3` | At the first place, from the left, where OUT crosses -3. This is dB in the AC and S-parameters tabs, and volts or amperes in the Transient tab. |
 | `OUT=-3:2` | At the second place. |
 
