@@ -13,7 +13,9 @@ import pyqtgraph as pg
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -29,12 +31,14 @@ from PySide6.QtWidgets import (
 from schemcap.core.values import format_value
 from scipy.interpolate import CubicSpline
 
+from ..core import smith
 from ..core.analysis import DCResult, OperatingPoint, Results, SParameters, TranResult
 from ..core.errors import SimulationError
 from ..core.markers import MarkerError, marker_position
 from ..core.sweeps import SEPARATOR
 from ..core.touchstone import touchstone
 from .markers import MARKER_COLORS, HoverPlot, MarkerBar, Overlay
+from .smith import SmithChart
 
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
 FLOOR = 1e-15  # -300 dB: keeps a zero on the plot
@@ -81,6 +85,7 @@ class CurvePlots(QWidget):
         self.table.verticalHeader().setDefaultSectionSize(22)
         self.table.hide()
         self._mouse: tuple[HoverPlot, QPointF] | None = None
+        self.placed: dict[str, float] = {}  # where each marker that could be placed is, along the axis
         self._overlays: dict[HoverPlot, Overlay] = {}
         for plot, label in ((self.left, left_label), (self.right, right_label)):
             plot.setLabel("left", label)
@@ -88,20 +93,24 @@ class CurvePlots(QWidget):
             plot.showGrid(x=True, y=True, alpha=0.3)
             plot.addLegend(offset=(-10, 10), brush=pg.mkBrush(255, 255, 255, 200), labelTextColor="#000000").hide()
             self._overlays[plot] = Overlay(plot, self._move_marker)
-            plot.scene().sigMouseMoved.connect(partial(self._mouse_moved, plot))
-            plot.scene().sigMouseClicked.connect(partial(self._clicked, plot))
-            plot.mouseLeft.connect(partial(self._mouse_moved, None))
-            plot.getViewBox().sigRangeChanged.connect(self._show_cursor)
+            self._watch(plot)
         self.right.setXLink(self.left)
-        split = QSplitter(Qt.Horizontal)
+        self.split = QSplitter(Qt.Horizontal)
         for w in (self.traces, self.left, self.right):
-            split.addWidget(w)
-        split.setSizes([140, 500, 500])
+            self.split.addWidget(w)
+        self.split.setSizes([140, 500, 500])
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(0, 0, 0, 0)
         self.box.addWidget(self.markers)
-        self.box.addWidget(split, 1)
+        self.box.addWidget(self.split, 1)
         self.box.addWidget(self.table)
+
+    def _watch(self, plot: HoverPlot) -> None:
+        """Follow the mouse over a plot."""
+        plot.scene().sigMouseMoved.connect(partial(self._mouse_moved, plot))
+        plot.scene().sigMouseClicked.connect(partial(self._clicked, plot))
+        plot.mouseLeft.connect(partial(self._mouse_moved, None))
+        plot.getViewBox().sigRangeChanged.connect(self._show_cursor)
 
     def shown(self) -> list[str]:
         items = [self.traces.item(i) for i in range(self.traces.count())]
@@ -168,6 +177,7 @@ class CurvePlots(QWidget):
     def _show_markers(self) -> None:
         rows = []  # for each marker: its name, the text in its box, and the values by heading or what is wrong
         texts = self.markers.texts() if self.curves else {}
+        self.placed = {}
         for name in MARKER_COLORS:
             at, problem = None, ""
             if name in texts:
@@ -177,6 +187,7 @@ class CurvePlots(QWidget):
                     problem = str(exc)
                 values = {self.x_name: problem or self._x_text(at)}
                 if at is not None:
+                    self.placed[name] = at
                     for curve, lines in self.lines.items():
                         values.update((line.heading, line.text(self._value(line, at))) for line in lines)
                         values.update(self._derived(curve, at))
@@ -235,7 +246,10 @@ class CurvePlots(QWidget):
         self._show_markers()
 
     def _show_cursor(self, *_args) -> None:
-        at = self._position(*self._mouse) if self._mouse else None
+        self._read_curves(self._position(*self._mouse) if self._mouse else None)
+
+    def _read_curves(self, at: float | None) -> None:
+        """Show the cursor at a position on every plot, or nowhere."""
         for plot, overlay in self._overlays.items():
             here = [(name, line) for name, lines in self.lines.items() for line in lines if line.plot is plot]
             if at is None or not here:
@@ -268,11 +282,37 @@ class ResponsePlots(CurvePlots):
 
 
 class SParameterPlots(ResponsePlots):
-    """S-parameters, whose markers also give the VSWR and input impedance at a port, and the delay between ports."""
+    """S-parameters, whose markers also give the VSWR and input impedance at a port, and the delay between ports.
+
+    A Smith chart can take the place of the phase plot, or of both plots.
+    """
 
     def __init__(self, parent=None):
-        super().__init__("dB", "S21", parent)
         self.reflections: dict[str, tuple[int, float]] = {}  # curve -> its port and that port's impedance
+        self.smith = SmithChart(self._move_marker)
+        super().__init__("dB", "S21", parent)
+        self._watch(self.smith)
+        self.split.addWidget(self.smith)
+        for i in range(self.split.count()):
+            self.split.setStretchFactor(i, min(i, 1))  # the list keeps its width when the window grows
+        self.display = QComboBox()
+        self.displays = {"Magnitude and phase": (self.left, self.right), "Magnitude and Smith chart": (self.left, self.smith),
+                         "Smith chart": (self.smith,)}
+        self.display.addItems(list(self.displays))
+        self.display.currentIndexChanged.connect(self._show_display)
+        self.options = QHBoxLayout()
+        self.options.addWidget(QLabel("Display:"))
+        self.options.addWidget(self.display)
+        self.options.addStretch(1)
+        self.box.insertLayout(0, self.options)
+        self._show_display()
+
+    def _show_display(self, *_args) -> None:
+        plots = self.displays[self.display.currentText()]
+        for plot in (self.left, self.right, self.smith):
+            plot.setVisible(plot in plots)
+        each = max(1, (self.split.width() - 140) // len(plots))
+        self.split.setSizes([140, each, each, each])  # a hidden plot takes no room
 
     def show_s(self, runs: list[tuple[str, SParameters]]) -> None:
         """``runs`` has the step's name, or nothing, and its S-parameters."""
@@ -286,19 +326,46 @@ class SParameterPlots(ResponsePlots):
         self.show_curves(first.freqs, curves, {f"S{a}{dot}{first.ports[0]}" for a in first.ports})
 
     def _derived(self, name, at):
-        magnitude, phase = self.lines[name]
         if name not in self.reflections:
-            return [(f"Delay {name}", self._delay(phase.y, at))]
+            return [(f"Delay {name}", self._delay(self.lines[name][1].y, at))]
         port, z0 = self.reflections[name]
         port = f"{port}{name[len(base(name)):]}"  # with the step, if there is one
-        size = 10 ** (self._value(magnitude, at) / 20)
-        gamma = size * np.exp(1j * np.radians(self._value(phase, at)))
+        gamma = self._gamma(name, at)
+        size = abs(gamma)
         vswr = f"{(1 + size) / (1 - size):.4g}" if size < 1 - 1e-9 else "∞"
-        if abs(1 - gamma) < 1e-9:
-            return [(f"VSWR {port}", vswr), (f"Zin {port}", "∞")]
-        z = z0 * (1 + gamma) / (1 - gamma)
-        return [(f"VSWR {port}", vswr), (f"Zin {port}", f"{z.real:.4g} {'-' if z.imag < 0 else '+'} j{abs(z.imag):.4g} Ω")]
+        return [(f"VSWR {port}", vswr), (f"Zin {port}", ohms(smith.impedance(gamma, z0)))]
 
+    # -- the Smith chart -----------------------------------------------------------------
+    def _gamma(self, name: str, at: float) -> complex:
+        return complex(smith.polar(*(self._value(line, at) for line in self.lines[name])))
+
+    def _reflected(self) -> list[str]:
+        """The ticked curves that belong on a Smith chart."""
+        return [name for name in self.lines if name in self.reflections]
+
+    def _draw(self, *_args) -> None:
+        self.smith.traces = {}  # the old ones have no place among the new results
+        super()._draw()
+        names = self._reflected()
+        traces = {name: smith.trace(self._pos, *(line.y for line in self.lines[name])) for name in names}
+        self.smith.show_traces(traces, self.colors, [self.reflections[name][1] for name in names], self.stepped and len(names) <= MAX_LEGEND)
+
+    def _position(self, plot, pos):
+        return self.smith.position(pos) if plot is self.smith else super()._position(plot, pos)
+
+    def _show_markers(self) -> None:
+        super()._show_markers()
+        for name in MARKER_COLORS:
+            self.smith.show_marker(name, [self._gamma(curve, self.placed[name]) for curve in self._reflected()] if name in self.placed else [])
+
+    def _read_curves(self, at) -> None:
+        super()._read_curves(at)
+        rows = []
+        for name in self._reflected() if at is not None else []:
+            gamma = self._gamma(name, at)
+            text = f"{abs(gamma):.3g}∠{np.degrees(np.angle(gamma)):.1f}°, {ohms(smith.impedance(gamma, self.reflections[name][1]))}"
+            rows.append((name, self.colors[name], gamma, text))
+        self.smith.show_cursor(self._x_text(at) if rows else "", rows)
 
     def _delay(self, phase: np.ndarray, at: float) -> str:
         """The slope of a smooth curve through the phase, or a dash where the points are too far apart to tell."""
@@ -381,6 +448,10 @@ def op_rows(op: OperatingPoint) -> list[tuple[str, str, float, str]]:
     return rows + [(name, "Current", i, "A") for name, i in op.currents.items()]
 
 
+def ohms(z: complex | None) -> str:
+    return "∞" if z is None else f"{z.real:.4g} {'-' if z.imag < 0 else '+'} j{abs(z.imag):.4g} Ω"
+
+
 def readable(value: float, unit: str, digits: int = 5) -> str:
     if abs(value) < 1e-15:
         return f"0 {unit}"
@@ -403,7 +474,7 @@ class ResultsPanel(QWidget):
         self.s = SParameterPlots()
         self.save_button = QPushButton("Save Touchstone File…")
         self.save_button.clicked.connect(self.save_touchstone)
-        self.s.box.addWidget(self.save_button, 0, Qt.AlignLeft)
+        self.s.options.addWidget(self.save_button)
         self.dc = SweepPlots()
         self.op = QTableWidget(0, 3)
         self.op.setEditTriggers(QAbstractItemView.NoEditTriggers)
