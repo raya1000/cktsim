@@ -65,7 +65,7 @@ Netlists and model files keep the SPICE meaning, where `M` is milli.
 `.param Ra=1k` names a value, and `{Ra}` or `{2*Ra}` uses it as a part's value.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
-They can be saved as a Touchstone file.
+They can be shown on a Smith chart and saved as a Touchstone file.
 
 **Markers and cursor.** Move the mouse over a plot to read its curves. Type a
 frequency, a time or a level such as `OUT=-3` in the boxes M1 to M6 to place

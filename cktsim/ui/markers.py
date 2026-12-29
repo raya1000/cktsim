@@ -38,6 +38,16 @@ class Tag(pg.TextItem):
             self.dragged.emit(event)
 
 
+def cursor_html(title: str, rows: list[tuple[str, str, str]], height: float) -> str:
+    """The text beside the cursor: the name, color and value of as many curves as fit in the height."""
+    fits = max(1, int(height / 18) - 2)
+    lines = [f"<b>{escape(title)}</b>"]
+    lines += [f'<span style="color:{color}">●</span> {escape(name)} <b>{escape(text)}</b>' for name, color, text in rows[:fits]]
+    if len(rows) > fits:
+        lines.append(f"and {len(rows) - fits} more")
+    return "<br>".join(lines)
+
+
 class Pointer:
     """A vertical line on one plot, with a dot on every curve.
 
@@ -139,13 +149,7 @@ class Overlay:
         """``rows`` has the name, color, height and text of each curve."""
         self.cursor.show(at, [(y, pg.mkPen("w"), pg.mkBrush(color)) for _name, color, y, _text in rows])
         area = self._area()
-        fits = max(1, int(area.height() / 18) - 2)
-        lines = [f"<b>{escape(title)}</b>"]
-        lines += [f'<span style="color:{color}">●</span> {escape(name)} <b>{escape(text)}</b>'
-                  for name, color, _y, text in rows[:fits]]
-        if len(rows) > fits:
-            lines.append(f"and {len(rows) - fits} more")
-        self.box.setHtml("<br>".join(lines))
+        self.box.setHtml(cursor_html(title, [(name, color, text) for name, color, _y, text in rows], area.height()))
         width, x = self.box.boundingRect().width() + 8, self._pixel(at)
         self.box.setPos(x - width if x + width > area.right() and x - width > area.left() else x + 8, area.top() + 2)
         self.box.setVisible(area.left() <= x <= area.right())

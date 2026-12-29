@@ -131,6 +131,16 @@ When something cannot be read, the message names the line and the window selects
 
 With `.step`, one tick shows a curve for each value, and a legend tells them apart. The operating point has a column for each value. **Save Touchstone File** writes a file for each, with the value added to the name you type, and replaces files that have those names.
 
+### Smith chart
+
+In the S-parameters tab, set **Display** to **Magnitude and Smith chart**, or to **Smith chart** alone for a larger one.
+
+- The chart shows the ticked reflections, such as S11 and S22. Others, such as S21, stay in the magnitude plot.
+- The numbers on the chart are impedances divided by the port's impedance, which is written above it. When ports differ, each curve uses its own port's.
+- **Move the mouse** near a curve to read the frequency, the reflection coefficient and the impedance. The magnitude plot shows the same frequency.
+- **Markers** M1 to M6 are on the chart too. Double-click a curve to place one, and drag its tag to move it along the curve.
+- If a curve has corners, ask for more frequencies in the `.ac` line.
+
 ### Cursor and markers
 
 Move the mouse over a plot to read every ticked curve at that frequency or time. The values are on the lines drawn between the simulated points, so ask for more points per decade if you need them closer.
