@@ -24,7 +24,18 @@ def add_symbols(library: SymbolLibrary) -> SymbolLibrary:
         symbol = SymbolDef.from_dict(json.loads(text), source=name)
         if symbol.id not in library:
             library.add(symbol)
+    _order_like_the_stackup(library)
     return library
+
+
+def _order_like_the_stackup(library: SymbolLibrary) -> None:
+    """List the microstrip substrate's metal above its dielectric, as they lie on the board."""
+    if "msubstrate" not in library:
+        return
+    data = library.get("msubstrate").to_dict()
+    props = {p["key"]: p for p in data["props"]}
+    if list(props) == ["er", "h", "t", "tand", "rho"]:  # schemcap's order; a user's own symbol keeps its own
+        library.add(SymbolDef.from_dict({**data, "props": [props[key] for key in ("t", "rho", "er", "h", "tand")]}))
 
 
 @cache
