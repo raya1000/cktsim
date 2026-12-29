@@ -32,7 +32,7 @@ program with a `.cir` file, and press F9. No schematic is needed. Try
 resistors, capacitors, inductors, potentiometers, switches, controlled switches, crystals,
 transformers, coupled inductors, ideal op-amps, controlled and independent
 sources, RF ports, transmission lines, stubs, coupled line pairs, single and coupled
-microstrip and stripline, diodes,
+microstrip and stripline, microstrip junctions, diodes,
 bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
 names them as not supported yet. The Symbols list shows only the supported
 parts; set "Symbols for" to General to see them all. See the [user guide](docs/user-guide.md).

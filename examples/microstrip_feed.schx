@@ -1,0 +1,1307 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Microstrip line with a DC feed, 5 GHz",
+  "components": [
+    {
+      "id": "2b72faaf1684",
+      "symbol": "rfport",
+      "at": [
+        0,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "f468054c08ae",
+      "symbol": "ground",
+      "at": [
+        0,
+        80
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "720b85adeca8",
+      "symbol": "mline",
+      "at": [
+        80,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "TL1",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.12mm",
+        "l": "5mm"
+      }
+    },
+    {
+      "id": "810b10aa1f2f",
+      "symbol": "mtee",
+      "at": [
+        150,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS1",
+      "props": {
+        "subst": "Subst1",
+        "w1": "1.12mm",
+        "w2": "1.12mm",
+        "w3": "0.25mm"
+      }
+    },
+    {
+      "id": "479fe199aa20",
+      "symbol": "mline",
+      "at": [
+        220,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "TL2",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.12mm",
+        "l": "5mm"
+      }
+    },
+    {
+      "id": "065480c5a43e",
+      "symbol": "rfport",
+      "at": [
+        300,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "d2b6df162bde",
+      "symbol": "ground",
+      "at": [
+        300,
+        80
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "719f299fbb8e",
+      "symbol": "mline",
+      "at": [
+        150,
+        70
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "TL3",
+      "props": {
+        "subst": "Subst1",
+        "w": "0.25mm",
+        "l": "9.8mm"
+      }
+    },
+    {
+      "id": "08ff0a5e2635",
+      "symbol": "mtee",
+      "at": [
+        150,
+        140
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "MS2",
+      "props": {
+        "subst": "Subst1",
+        "w1": "0.25mm",
+        "w2": "0.25mm",
+        "w3": "0.49mm"
+      }
+    },
+    {
+      "id": "f4ded7d47094",
+      "symbol": "mrstub",
+      "at": [
+        100,
+        140
+      ],
+      "rotation": 270,
+      "mirror": false,
+      "refdes": "MS3",
+      "props": {
+        "subst": "Subst1",
+        "ri": "0.4mm",
+        "ro": "5.0mm",
+        "alpha": "70"
+      }
+    },
+    {
+      "id": "03035926a39a",
+      "symbol": "mline",
+      "at": [
+        150,
+        210
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "TL4",
+      "props": {
+        "subst": "Subst1",
+        "w": "0.25mm",
+        "l": "4mm"
+      }
+    },
+    {
+      "id": "49550a304dca",
+      "symbol": "mmbend",
+      "at": [
+        150,
+        280
+      ],
+      "rotation": 180,
+      "mirror": false,
+      "refdes": "MS4",
+      "props": {
+        "subst": "Subst1",
+        "w": "0.25mm"
+      }
+    },
+    {
+      "id": "aa46c216248b",
+      "symbol": "resistor",
+      "at": [
+        240,
+        310
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "R1",
+      "props": {
+        "value": "1"
+      }
+    },
+    {
+      "id": "0e004920c94e",
+      "symbol": "ground",
+      "at": [
+        240,
+        340
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "650168d453fb",
+      "symbol": "msubstrate",
+      "at": [
+        400,
+        260
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "Subst1",
+      "props": {
+        "er": "3.55",
+        "h": "0.508mm",
+        "t": "35um",
+        "tand": "0.0027",
+        "rho": "1.72e-8"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "351a7dc2d2fd",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "0aaa737dc5f6",
+      "points": [
+        [
+          260,
+          0
+        ],
+        [
+          300,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "f0f808bc6df5",
+      "points": [
+        [
+          180,
+          280
+        ],
+        [
+          240,
+          280
+        ]
+      ]
+    }
+  ],
+  "directives": ".ac lin 201 4G 6G",
+  "modelFiles": [],
+  "symbols": {
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "mline": {
+      "id": "mline",
+      "name": "Microstrip line on a substrate",
+      "category": "Microstrip",
+      "refPrefix": "TL",
+      "description": "Microstrip line with loss. Names a Microstrip substrate, which has the height, the metal and the dielectric.",
+      "labelAt": [
+        0,
+        -22
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              -40,
+              0
+            ],
+            [
+              -20,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "rect",
+          "at": [
+            -20,
+            -5
+          ],
+          "size": [
+            40,
+            10
+          ],
+          "fill": true
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              20,
+              0
+            ],
+            [
+              40,
+              0
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -40,
+            0
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            40,
+            0
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w",
+          "label": "Width",
+          "default": "1mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "l",
+          "label": "Length",
+          "default": "10mm",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "mmbend": {
+      "id": "mmbend",
+      "name": "Microstrip mitered bend",
+      "category": "Microstrip",
+      "refPrefix": "MS",
+      "description": "Right-angle corner with the outside corner cut (mitered). Refers to a substrate block by name. For the custom solver (no SPICE line).",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              -30,
+              0
+            ],
+            [
+              -20,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              -20,
+              -5
+            ],
+            [
+              -3,
+              -5
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              20
+            ],
+            [
+              -5,
+              20
+            ],
+            [
+              -5,
+              5
+            ],
+            [
+              -20,
+              5
+            ]
+          ],
+          "fill": true
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -30,
+            0
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w",
+          "label": "Width",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "mrstub": {
+      "id": "mrstub",
+      "name": "Microstrip radial stub",
+      "category": "Microstrip",
+      "refPrefix": "MS",
+      "description": "Radial (fan) stub fed at its point. Refers to a substrate block by name. For the custom solver (no SPICE line).",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "poly",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              12.62,
+              -18.02
+            ],
+            [
+              10.72,
+              -19.21
+            ],
+            [
+              8.71,
+              -20.2
+            ],
+            [
+              6.62,
+              -20.98
+            ],
+            [
+              4.45,
+              -21.55
+            ],
+            [
+              2.24,
+              -21.89
+            ],
+            [
+              0,
+              -22
+            ],
+            [
+              -2.24,
+              -21.89
+            ],
+            [
+              -4.45,
+              -21.55
+            ],
+            [
+              -6.62,
+              -20.98
+            ],
+            [
+              -8.71,
+              -20.2
+            ],
+            [
+              -10.72,
+              -19.21
+            ],
+            [
+              -12.62,
+              -18.02
+            ]
+          ],
+          "fill": true
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            20
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ri",
+          "label": "Inner radius (width at pin)",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ro",
+          "label": "Outer radius",
+          "default": "10m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "alpha",
+          "label": "Angle",
+          "default": "60",
+          "unit": "deg",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "msubstrate": {
+      "id": "msubstrate",
+      "name": "Microstrip substrate",
+      "category": "Microstrip",
+      "refPrefix": "Subst",
+      "pinless": true,
+      "description": "Substrate definition used by the microstrip parts through their Substrate property; it has no pins. For the custom solver (no SPICE line).",
+      "labelAt": [
+        0,
+        20
+      ],
+      "graphics": [
+        {
+          "type": "poly",
+          "points": [
+            [
+              -30,
+              -5
+            ],
+            [
+              -20,
+              -15
+            ],
+            [
+              40,
+              -15
+            ],
+            [
+              30,
+              -5
+            ]
+          ],
+          "fill": false
+        },
+        {
+          "type": "rect",
+          "at": [
+            -30,
+            -5
+          ],
+          "size": [
+            60,
+            15
+          ],
+          "fill": false
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              30,
+              -5
+            ],
+            [
+              40,
+              -15
+            ],
+            [
+              40,
+              0
+            ],
+            [
+              30,
+              10
+            ]
+          ],
+          "fill": false
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              -14,
+              -7
+            ],
+            [
+              -6,
+              -13
+            ],
+            [
+              24,
+              -13
+            ],
+            [
+              16,
+              -7
+            ]
+          ],
+          "fill": true
+        }
+      ],
+      "pins": [],
+      "props": [
+        {
+          "key": "er",
+          "label": "Relative permittivity",
+          "default": "9.8",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "h",
+          "label": "Substrate thickness",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "t",
+          "label": "Metal thickness",
+          "default": "35u",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "tand",
+          "label": "Loss tangent",
+          "default": "2e-4",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "rho",
+          "label": "Metal resistivity",
+          "default": "1.72e-8",
+          "unit": "Ω·m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "mtee": {
+      "id": "mtee",
+      "name": "Microstrip T-junction",
+      "category": "Microstrip",
+      "refPrefix": "MS",
+      "description": "T-junction: through line 1-2 with a branch at pin 3. Refers to a substrate block by name. For the custom solver (no SPICE line).",
+      "labelAt": [
+        0,
+        -22
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              -30,
+              0
+            ],
+            [
+              -20,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              -20,
+              -5
+            ],
+            [
+              20,
+              -5
+            ],
+            [
+              20,
+              5
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              20
+            ],
+            [
+              -5,
+              20
+            ],
+            [
+              -5,
+              5
+            ],
+            [
+              -20,
+              5
+            ]
+          ],
+          "fill": true
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              20,
+              0
+            ],
+            [
+              30,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "at": [
+            -26,
+            6
+          ],
+          "text": "1",
+          "size": 7,
+          "anchor": "c"
+        },
+        {
+          "type": "text",
+          "at": [
+            26,
+            6
+          ],
+          "text": "2",
+          "size": 7,
+          "anchor": "c"
+        },
+        {
+          "type": "text",
+          "at": [
+            5,
+            26
+          ],
+          "text": "3",
+          "size": 7,
+          "anchor": "l"
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -30,
+            0
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            30,
+            0
+          ]
+        },
+        {
+          "number": 3,
+          "name": "3",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w1",
+          "label": "Width at pin 1",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w2",
+          "label": "Width at pin 2",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w3",
+          "label": "Width at pin 3",
+          "default": "2m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "resistor": {
+      "id": "resistor",
+      "name": "Resistor",
+      "category": "Passives",
+      "refPrefix": "R",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -20
+            ],
+            [
+              6,
+              -16.67
+            ],
+            [
+              -6,
+              -10
+            ],
+            [
+              6,
+              -3.33
+            ],
+            [
+              -6,
+              3.33
+            ],
+            [
+              6,
+              10
+            ],
+            [
+              -6,
+              16.67
+            ],
+            [
+              0,
+              20
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Resistance",
+          "default": "1k",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}"
+      }
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    }
+  }
+}
