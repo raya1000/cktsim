@@ -4,8 +4,10 @@ import cross_section
 import ngspice
 import numpy as np
 import pytest
-from schemcap.core import fileio
+from schemcap.core import edits, fileio
+from schemcap.core.model import Schematic
 from schemcap.core.netlist import build_circuit
+from schemcap.core.symbols import load_builtin_library
 
 from cktsim.core.analysis import ACSweep, run_ac, simulate
 from cktsim.core.errors import SimulationError
@@ -239,6 +241,21 @@ def test_a_step_changes_the_substrate(make):
     rows = [port(1, "a"), port(2, "b"), ("mline", "TL1", ["a", "b"], {}), ("msubstrate", "Subst1", [], BOARD)]
     runs = simulate(make(rows, ".ac lin 2 1G 2G\n.step Subst1.er list 2 10")).runs
     assert abs(runs[0][1].s.values[1, 0, 0] - runs[1][1].s.values[1, 0, 0]) > 0.01
+
+
+def test_the_substrate_lists_its_metal_above_its_dielectric(lib, tmp_path):
+    def keys(library):
+        return [p.key for p in library.get("msubstrate").props]
+
+    assert keys(lib) == ["t", "rho", "er", "h", "tand"]
+    # a schematic saved with the earlier order takes the new one, and keeps its values
+    old = load_builtin_library()
+    assert keys(old) == ["er", "h", "t", "tand", "rho"]
+    sch = Schematic()
+    edits.place_component(sch, old, "msubstrate", 0, 0).props["er"] = "3.55"
+    fileio.save(sch, old, tmp_path / "old.schx")
+    (part,) = fileio.load(tmp_path / "old.schx", lib)[0].components.values()
+    assert part.symbol_id == "msubstrate" and part.props["er"] == "3.55"
 
 
 def test_examples(lib):
