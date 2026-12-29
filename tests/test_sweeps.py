@@ -140,7 +140,7 @@ def test_more_errors(make):
     rows = [("vsin", "V1", ["a", "0"], {}), ("resistor", "R1", ["a", "0"], {})]
     with pytest.raises(SimulationError, match="which setting of V1 to change: .*V1.amplitude"):
         simulate(make(rows, ".op\n.step V1 1 2 1"))
-    with pytest.raises(SimulationError, match="netlists only"):
+    with pytest.raises(SimulationError, match="nothing in the schematic uses it"):
         simulate(make(rows, ".op\n.step param x 1 2 1"))
     with pytest.raises(NetlistError, match="Line 5: Could not read"):
         run(DIVIDER, ".step param x 1 2")

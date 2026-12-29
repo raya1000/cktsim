@@ -21,6 +21,7 @@ from .errors import Cancelled, SimulationError
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
 from .models import load_models
+from .parameters import Parameters
 from .sweeps import SEPARATOR, parse_dc, parse_steps, with_part
 from .transient import TranSpan
 from .transient import run as run_transient
@@ -235,14 +236,18 @@ def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | 
     """Run what the Simulation panel asks for. Model files are looked up in ``folder``.
 
     ``progress`` is called with the fraction done; returning False stops the run, which raises :class:`Cancelled`.
-    ``with_params`` gives a netlist's circuit for other values of its parameters.
+    ``with_params`` gives a netlist's circuit for other values of its parameters. A schematic's are worked out here.
     """
+    if with_params is None:
+        drawn = circuit
+        circuit = Parameters(drawn.directives).apply(drawn)
+
+        def with_params(params: dict[str, float]) -> Circuit:
+            return Parameters(drawn.directives, params).apply(drawn)
+
     steps = parse_steps(circuit.directives)
     if not steps:
         return _simulate(circuit, folder, progress)
-    if with_params is None and any(s.kind == "param" for s in steps):
-        raise SimulationError("A schematic has no parameters, so .step param works in netlists only. "
-                              "Name a part instead, such as: .step R1 list 1k 2k")
     count = math.prod(len(s.values) for s in steps)
     runs = []
     for n, values in enumerate(product(*(s.values for s in steps))):

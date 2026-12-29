@@ -12,6 +12,7 @@ The zip also has the user guide and eight example schematics and four example ne
 - AC analysis with magnitude and phase plots
 - Transient analysis with waveform plots
 - DC operating point and DC sweeps
+- Parameters (`.param`) and expressions as part values, in schematics and netlists
 - Repeated runs with different part values (`.step`)
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
 - SPICE netlists (`.cir`), opened and simulated without a schematic, with subcircuits, parameters and included files

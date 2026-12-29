@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QListWidgetItem, QMessageBox
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
-from schemcap.core.netlist import build_circuit
+from schemcap.core.netlist import Issue, build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
 from schemcap.ui.scene import PLACE
@@ -15,6 +16,8 @@ from schemcap.ui.scene import PLACE
 from ..core.analysis import simulate
 from ..core.devices import PARTS
 from ..core.errors import Cancelled, SimulationError
+from ..core.expressions import ExpressionError
+from ..core.parameters import BRACES, Parameters
 from ..core.port_numbers import follow_references, match_number, references
 from ..library import add_symbols
 from .common import ABOUT, APP_NAME, Progress
@@ -39,6 +42,7 @@ class SimulatorWindow(MainWindow):
                                              "Simulate a .cir file directly, in a window of its own")
         self.recent_menu.parentWidget().insertAction(self.recent_menu.menuAction(), self.act_open_netlist)
         self._number_rf_ports()
+        self._allow_expressions()
 
     def open_netlist(self) -> None:
         start = str(Path(self.doc.path).parent) if self.doc.path else self.settings.value("lastDir", str(Path.home()))
@@ -70,6 +74,39 @@ class SimulatorWindow(MainWindow):
 
         self.doc.edit, self.scene._update_ghost = numbered_edit, numbered_ghost
         self.scene.modeChanged.connect(lambda mode: self.scene._update_ghost() if mode == PLACE else None)
+
+    def _allow_expressions(self) -> None:
+        """An expression such as {Ra} is not marked as a mistake while it is typed; Run Checks says if it cannot be used."""
+        validate = self.props._validate
+        self.props._validate = lambda box, text: validate(box, BRACES.sub("1", text))
+
+    def run_checks(self) -> list:
+        """schemcap's checks, with the values of expressions in their places."""
+        drawn, found, parts = self.doc.schematic, [], {}
+        try:
+            parameters = Parameters(drawn.directives)
+        except SimulationError as exc:
+            found.append(Issue("error", str(exc)))
+            parameters = None
+        for comp in drawn.components.values():
+            try:
+                props = {k: parameters.text(v) if parameters else BRACES.sub("1", v) for k, v in comp.props.items()}
+            except ExpressionError as exc:
+                found.append(Issue("error", f"{comp.refdes}: {exc}.", (comp.x, comp.y), (comp.id,)))
+                props = {k: BRACES.sub("1", v) for k, v in comp.props.items()}
+            parts[comp.id] = replace(comp, props=props)
+        self.doc.schematic = replace(drawn, components=parts)
+        try:
+            issues = super().run_checks()
+        finally:
+            self.doc.schematic = drawn
+        if found and not issues:
+            self.issues.clear()  # it says that there are no problems
+        for row, issue in enumerate(found):
+            item = QListWidgetItem("⛔ " + issue.message)
+            item.setData(Qt.UserRole, (issue.location, issue.item_ids))
+            self.issues.insertItem(row, item)
+        return found + issues
 
     def symbol_modes(self) -> tuple[SymbolMode, ...]:
         """What "Symbols for" offers: the parts this version can simulate, or every symbol."""
