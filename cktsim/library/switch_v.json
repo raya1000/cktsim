@@ -1,0 +1,36 @@
+{
+  "id": "switch_v",
+  "name": "Voltage-controlled switch",
+  "category": "Controlled sources",
+  "refPrefix": "S",
+  "description": "Closes when the control voltage rises above threshold + hysteresis, and opens when it falls below threshold - hysteresis.",
+  "labelAt": [18, -10],
+  "graphics": [
+    {"type": "line", "points": [[0, -40], [0, -10]]},
+    {"type": "circle", "center": [0, -10], "r": 2, "fill": true},
+    {"type": "line", "points": [[0, -10], [12, 8]]},
+    {"type": "circle", "center": [0, 10], "r": 2, "fill": true},
+    {"type": "line", "points": [[0, 10], [0, 40]]},
+    {"type": "line", "points": [[-20, 0], [-14, 0]]},
+    {"type": "line", "points": [[-10, 0], [-4, 0]]},
+    {"type": "line", "points": [[0, 0], [5, 0]]},
+    {"type": "line", "points": [[-40, -20], [-30, -20]]},
+    {"type": "line", "points": [[-40, 20], [-30, 20]]},
+    {"type": "text", "at": [-34, -10], "text": "+", "size": 9, "anchor": "c"},
+    {"type": "text", "at": [-34, 12], "text": "−", "size": 9, "anchor": "c"}
+  ],
+  "pins": [
+    {"number": 1, "name": "1", "at": [0, -40]},
+    {"number": 2, "name": "2", "at": [0, 40]},
+    {"number": 3, "name": "ctrl+", "at": [-40, -20]},
+    {"number": 4, "name": "ctrl-", "at": [-40, 20]}
+  ],
+  "props": [
+    {"key": "threshold", "label": "Threshold voltage", "default": "1", "unit": "V", "numeric": true, "required": true, "show": true},
+    {"key": "hysteresis", "label": "Hysteresis (each side)", "default": "0", "unit": "V", "numeric": true, "required": true},
+    {"key": "ron", "label": "On resistance", "default": "1m", "unit": "Ω", "numeric": true, "required": true},
+    {"key": "roff", "label": "Off resistance", "default": "1G", "unit": "Ω", "numeric": true, "required": true},
+    {"key": "start", "label": "State at the start, if between the levels", "default": "off", "required": true, "choices": ["off", "on"]}
+  ],
+  "netlist": {"spice": "{refdes} {n1} {n2} {n3} {n4} {refdes}_sw {start}\n.model {refdes}_sw SW(VT={threshold} VH={hysteresis} RON={ron} ROFF={roff})"}
+}

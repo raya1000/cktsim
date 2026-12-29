@@ -28,8 +28,8 @@ program with a `.cir` file, and press F9. No schematic is needed. Try
 
 ## What it does
 
-**What works:** AC analysis, S-parameters, transient analysis and the DC operating point, for
-resistors, capacitors, inductors, potentiometers, switches, crystals,
+**What works:** AC analysis, S-parameters, transient analysis, DC sweeps and the DC operating point, for
+resistors, capacitors, inductors, potentiometers, switches, controlled switches, crystals,
 transformers, coupled inductors, ideal op-amps, controlled and independent
 sources, RF ports, transmission lines, stubs, coupled line pairs, diodes,
 bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
@@ -54,6 +54,9 @@ The analysis is a line in the Simulation panel, such as `.ac dec 20 10 1Meg`
 or `.tran 1u 10m`. A source takes part when its AC magnitude is set.
 Add an `.op` line to see the DC operating point of a linear circuit too;
 circuits with diodes or transistors always show it.
+
+`.dc V1 0 5 0.1` sweeps a source, and `.step R1 1k 10k 1k` repeats the other
+analyses for each value of a part. Try `examples/switch_hysteresis.schx`.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be saved as a Touchstone file.

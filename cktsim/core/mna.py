@@ -46,6 +46,7 @@ class System:
         self._dc: dict[int, float] = {}  # DC sources
         self.waves: list[tuple[int, float, Callable]] = []  # (row, factor, waveform): sources in the time domain
         self._dc_waves: dict[int, float] = {}  # the part of _dc that the waves stand in for
+        self.levels: dict[str, tuple[str, float, list[tuple[int, float]]]] = {}  # source -> unit, DC level, (row, factor)s
         self.start_charge: dict[int, float] = {}  # from capacitors' initial voltages, for "uic"
         self.start_current: dict[int, float] = {}  # branch row -> an inductor's initial current
         self._internal: dict[int, str] = {}  # row -> name of a node inside a device

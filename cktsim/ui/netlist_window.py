@@ -9,9 +9,8 @@ from PySide6.QtGui import QAction, QCloseEvent, QFont, QKeySequence, QTextCursor
 from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QPlainTextEdit, QSplitter
 
 from ..core.analysis import simulate
-from ..core.errors import SimulationError
+from ..core.errors import Cancelled, SimulationError
 from ..core.spice import EXTENSIONS, NetlistError, read_netlist, read_text
-from ..core.transient import Cancelled
 from .common import ABOUT, APP_NAME, Progress
 from .results import ResultsPanel
 
@@ -173,7 +172,7 @@ class NetlistWindow(QMainWindow):
         try:
             netlist = read_netlist(self.text.toPlainText(), folder)
             with Progress(self) as progress:
-                result = simulate(netlist.circuit, folder, progress)
+                result = simulate(netlist.circuit, folder, progress, netlist.with_params)
         except (SimulationError, Cancelled) as exc:
             self.results.show_error(str(exc) or "The simulation was stopped.")
             if isinstance(exc, NetlistError) and exc.line:

@@ -3,3 +3,7 @@
 
 class SimulationError(ValueError):
     pass
+
+
+class Cancelled(Exception):
+    """The user stopped the run."""

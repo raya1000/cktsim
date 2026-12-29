@@ -1,0 +1,10 @@
+Transistor curves: collector current for five base currents
+* Tick IC(Q1) to see the curves. The second source, Ib, gives a curve for each of its values.
+Vce  c  0  5
+Ib   0  b  10u
+Q1   c  b  0  2N3904x
+
+.model 2N3904x NPN(IS=10f BF=200 VAF=75 IKF=60m ISE=10f NE=1.5 RB=10 RC=1 RE=0.2)
+
+.dc Vce 0 10 0.05  Ib 10u 50u 10u
+.end

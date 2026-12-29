@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -14,11 +15,13 @@ from schemcap.core.values import parse_value
 
 from ..library import standard_pins
 from .dc import operating_point
-from .devices import NETLIST_PARTS, SEMICONDUCTORS, couple_inductors, find_part, part_type
-from .errors import SimulationError
+from .dc import sweep as sweep_dc
+from .devices import NETLIST_PARTS, WITH_MODEL, couple_inductors, find_part, part_type
+from .errors import Cancelled, SimulationError
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
 from .models import load_models
+from .sweeps import SEPARATOR, parse_dc, parse_steps, with_part
 from .transient import TranSpan
 from .transient import run as run_transient
 
@@ -73,12 +76,25 @@ class TranResult:
 
 
 @dataclass
+class DCResult:
+    source: str  # the swept one
+    unit: str  # "V" or "A"
+    values: np.ndarray  # rising
+    voltages: dict[str, np.ndarray]  # with a second swept source, a curve for each of its values: "OUT @ V2=5"
+    currents: dict[str, np.ndarray]
+
+
+@dataclass
 class Results:
+    dc: DCResult | None = None
     ac: ACResult | None = None
     op: OperatingPoint | None = None
     s: SParameters | None = None
     tran: TranResult | None = None
     notes: list[str] = field(default_factory=list)  # things the user should know about the result
+    # With .step, the results of each run and what it was run with, such as "R1=1k". The curves of all runs are
+    # then together in ac, tran and dc, as "OUT @ R1=1k"; op and s are found here only.
+    runs: list[tuple[str, Results]] = field(default_factory=list)
 
 
 def _has(directives: str, word: str) -> bool:
@@ -184,12 +200,16 @@ def _natural(net: str) -> list:
     return [":" in net] + [int(word) if word.isdecimal() else word for word in re.split(r"([0-9]+)", net)]
 
 
-def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9) -> System:
+def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9,
+           models: Iterable[tuple[str, str, float]] = ()) -> System:
+    """The circuit's equations. ``models`` has (model, parameter, value) changes to its models."""
     _check_supported(circuit)
     _check_grounded(circuit)
     system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}, key=_natural), GROUND)
     system.default_edge = default_edge
     system.models = load_models(circuit.model_files, circuit.directives, folder)
+    for change in models:
+        system.models.change(*change)
     # the sources that name a voltage source for its current come last, when those sources are in place
     for el in sorted(circuit.elements, key=lambda e: bool(e.props.get("sources"))):
         find_part(el).stamp(el, system)
@@ -200,35 +220,163 @@ def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9) ->
 def _notes(circuit: Circuit, system: System) -> list[str]:
     notes = {}
     for el in circuit.elements:
-        if part_type(el) in SEMICONDUCTORS:
+        if part_type(el) in WITH_MODEL:
             model = system.models.lookup(el.props.get("model", ""))
             if model.ignored:
                 notes[model.name] = f"Model {model.name}: these parameters are not used: {', '.join(model.ignored)}."
     return list(notes.values())
 
 
-def simulate(circuit: Circuit, folder: Path | None = None, progress: Callable[[float], bool] | None = None) -> Results:
+Progress = Callable[[float], bool]
+
+
+def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | None = None,
+             with_params: Callable[[dict[str, float]], Circuit] | None = None) -> Results:
     """Run what the Simulation panel asks for. Model files are looked up in ``folder``.
 
-    ``progress`` is called during a transient analysis with the fraction done; returning False stops
-    the run, which raises :class:`transient.Cancelled`.
+    ``progress`` is called with the fraction done; returning False stops the run, which raises :class:`Cancelled`.
+    ``with_params`` gives a netlist's circuit for other values of its parameters.
     """
-    wants_ac, wants_op, wants_tran = (_has(circuit.directives, w) for w in (".ac", ".op", ".tran"))
-    if not (wants_ac or wants_op or wants_tran):
-        raise SimulationError("The Simulation panel does not say what to run. Add a line such as "
-                              ".ac dec 20 10 1Meg for a frequency response, or .tran 1u 10m for waveforms.")
+    steps = parse_steps(circuit.directives)
+    if not steps:
+        return _simulate(circuit, folder, progress)
+    if with_params is None and any(s.kind == "param" for s in steps):
+        raise SimulationError("A schematic has no parameters, so .step param works in netlists only. "
+                              "Name a part instead, such as: .step R1 list 1k 2k")
+    count = math.prod(len(s.values) for s in steps)
+    runs = []
+    for n, values in enumerate(product(*(s.values for s in steps))):
+        label = ", ".join(s.label(v) for s, v in zip(steps, values, strict=True))
+        if progress and not progress(n / count):
+            raise Cancelled
+        try:
+            changes = list(zip(steps, values, strict=True))
+            params = {s.target: v for s, v in changes if s.kind == "param"}
+            changed = with_params(params) if params else circuit
+            for s, v in changes:
+                if s.kind == "part":
+                    changed = with_part(changed, s.target, v)
+            models = [(s.target, s.key, v) for s, v in changes if s.kind == "model"]
+            part_done = (lambda done, n=n: progress((n + done) / count)) if progress else None
+            runs.append((label, _simulate(changed, folder, part_done, models)))
+        except SimulationError as exc:
+            raise SimulationError(f"With {label}: {exc}") from exc
+    return _together(runs)
+
+
+def _together(runs: list[tuple[str, Results]]) -> Results:
+    """The curves of all steps side by side."""
+    first = runs[0][1]
+    out = Results(notes=list(dict.fromkeys(note for _label, r in runs for note in r.notes)), runs=runs)
+
+    def curves(results: list[dict[str, np.ndarray]]) -> dict[str, np.ndarray]:
+        # the same net in every run, then the next net
+        names = dict.fromkeys(name for table in results for name in table)
+        return {name + (", " if SEPARATOR in name else SEPARATOR) + label: table[name]
+                for name in names for (label, _r), table in zip(runs, results, strict=True) if name in table}
+
+    for kind, axis in (("ac", "freqs"), ("dc", "values")):
+        parts = [getattr(r, kind) for _label, r in runs]
+        if parts[0] is None:
+            continue
+        x = getattr(parts[0], axis)
+        if any(not np.array_equal(getattr(p, axis), x) for p in parts):
+            raise SimulationError(f"The .{kind} line must cover the same range in every step.")
+        setattr(out, kind, replace(parts[0], voltages=curves([p.voltages for p in parts]),
+                                   currents=curves([_named(p.currents) for p in parts])))
+    if first.tran:
+        # each run chose its own time points; straight lines between them are what a plot draws anyway
+        times = np.unique(np.concatenate([r.tran.times for _label, r in runs]))
+
+        def on_all(tran: TranResult, table: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+            return {name: np.interp(times, tran.times, y, left=np.nan, right=np.nan) for name, y in table.items()}
+
+        out.tran = TranResult(times, curves([on_all(r.tran, r.tran.voltages) for _label, r in runs]),
+                              curves([on_all(r.tran, _named(r.tran.currents)) for _label, r in runs]))
+    return out
+
+
+def _named(currents: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """I(V1) for a branch; a device's current, such as IC(Q1), has its name already."""
+    return {name if "(" in name else f"I({name})": i for name, i in currents.items()}
+
+
+def _simulate(circuit: Circuit, folder: Path | None, progress: Progress | None,
+              models: list[tuple[str, str, float]] = ()) -> Results:
+    wants_ac, wants_op, wants_tran, wants_dc = (_has(circuit.directives, w) for w in (".ac", ".op", ".tran", ".dc"))
+    if not (wants_ac or wants_op or wants_tran or wants_dc):
+        raise SimulationError("The Simulation panel does not say what to run. Add a line such as .ac dec 20 10 1Meg "
+                              "for a frequency response, .tran 1u 10m for waveforms, or .dc V1 0 5 0.1 for a sweep.")
     tran = parse_tran(circuit.directives) if wants_tran else None
     results = Results()
     if wants_ac or wants_op:
-        results = _run(circuit, parse_ac(circuit.directives) if wants_ac else None, wants_op, folder)
+        results = _run(circuit, parse_ac(circuit.directives) if wants_ac else None, wants_op, folder, models)
+    share = 0.5 if tran and wants_dc else 1.0
+    if wants_dc:
+        results.dc, notes = _dc_sweep(circuit, folder, (lambda done: progress(share * done)) if progress else None, models)
+        results.notes = list(dict.fromkeys(results.notes + notes))
     if tran:
-        results.tran, notes = _transient(circuit, *tran, folder, progress)
+        later = (lambda done: progress(1 - share + share * done)) if progress else None
+        results.tran, notes = _transient(circuit, *tran, folder, later, models)
         results.notes = list(dict.fromkeys(results.notes + notes))
     return results
 
 
-def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | None, progress) -> tuple[TranResult, list[str]]:
-    system = _build(circuit, folder, step)
+def _dc_sweep(circuit: Circuit, folder: Path | None, progress, models=()) -> tuple[DCResult, list[str]]:
+    sweeps = parse_dc(circuit.directives)
+    system = _build(circuit, folder, models=models)
+    _check_grounded(circuit, dc=True)
+    known = {name.lower(): name for name in system.levels}
+    names = []
+    for s in sweeps:
+        if s.target.lower() not in known:
+            part = next((e.refdes for e in circuit.elements if e.refdes.lower() == s.target.lower()), "")
+            raise SimulationError(f"The .dc line sweeps {s.target}, but " + (
+                f"{part} is not a voltage or current source. To change a part, use .step, such as: .step {part} list 1k 2k"
+                if part else "there is no source with that name."))
+        names.append(known[s.target.lower()])
+    inner, outer = sweeps[0], sweeps[1:]
+    voltages: dict[str, np.ndarray] = {}
+    currents: dict[str, np.ndarray] = {}
+    # the outer sources change slowest; each curve goes through the whole inner sweep
+    cases = [tuple(reversed(case)) for case in product(*(s.values for s in reversed(outer)))]
+    table = [[value, *case] for case in cases for value in inner.values]
+    states, bias = sweep_dc(system, [(name, [row[i] for row in table]) for i, name in enumerate(names)], progress)
+    order = np.argsort(inner.values, kind="stable")
+    count = len(inner.values)
+    for n, case in enumerate(cases):
+        where = slice(n * count, (n + 1) * count)
+        label = ", ".join(replace(s, target=name).label(v) for s, name, v in zip(outer, names[1:], case, strict=True))
+        suffix = SEPARATOR + label if label else ""
+        here = states[where][order]
+        voltages.update({net + suffix: here[:, i] for i, net in enumerate(system.nets)})
+        amps = {name: here[:, row] for name, row in system.currents().items()}
+        amps.update(_device_currents(system, [bias[where][i] for i in order]))
+        currents.update({name + suffix: i for name, i in _named(amps).items()})
+
+    def by_net(curves: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        size = len(curves) // len(cases)
+        items = list(curves.items())
+        return dict(items[n * size + i] for i in range(size) for n in range(len(cases)))
+
+    return (DCResult(names[0], system.levels[names[0]][0], np.array(inner.values)[order], by_net(voltages), by_net(currents)),
+            _notes(circuit, system))
+
+
+def _device_currents(system: System, bias: list[list[np.ndarray]]) -> dict[str, np.ndarray]:
+    """Each device's currents, such as IC(Q1), from its control voltages at every point."""
+    currents = {}
+    for i, dev in enumerate(system.devices):
+        table = [dev.bias(controls[i]) for controls in bias]
+        for name in table[0]:
+            if name.startswith("I"):
+                currents[f"{name}({dev.refdes})"] = np.array([row[name] for row in table])
+    return currents
+
+
+def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | None, progress,
+               models=()) -> tuple[TranResult, list[str]]:
+    system = _build(circuit, folder, step, models)
     notes = _notes(circuit, system)
     if not span.use_initial:
         _check_grounded(circuit, dc=True)
@@ -239,12 +387,7 @@ def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | Non
     times, states, bias = run_transient(system, span, progress)
     keep = times >= span.start
     currents = {name: states[keep, row] for name, row in system.currents().items()}
-    kept = [b for b, k in zip(bias, keep, strict=True) if k]
-    for i, dev in enumerate(system.devices):
-        table = [dev.bias(controls[i]) for controls in kept]
-        for name in table[0]:
-            if name.startswith("I"):
-                currents[f"{name}({dev.refdes})"] = np.array([row[name] for row in table])
+    currents.update(_device_currents(system, [b for b, k in zip(bias, keep, strict=True) if k]))
     return TranResult(times[keep], {net: states[keep, i] for i, net in enumerate(system.nets)}, currents), notes
 
 
@@ -252,8 +395,8 @@ def run_ac(circuit: Circuit, sweep: ACSweep | None = None, folder: Path | None =
     return _run(circuit, sweep or parse_ac(circuit.directives), False, folder).ac
 
 
-def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path | None) -> Results:
-    system = _build(circuit, folder)
+def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path | None, models=()) -> Results:
+    system = _build(circuit, folder, models=models)
     results = Results(notes=_notes(circuit, system))
     # a linear circuit has the same AC behavior at any bias, so it needs no DC path to ground
     if wants_op or system.devices:

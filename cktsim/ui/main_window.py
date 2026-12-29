@@ -14,9 +14,8 @@ from schemcap.ui.scene import PLACE
 
 from ..core.analysis import simulate
 from ..core.devices import PARTS
-from ..core.errors import SimulationError
+from ..core.errors import Cancelled, SimulationError
 from ..core.port_numbers import follow_references, match_number, references
-from ..core.transient import Cancelled
 from ..library import add_symbols
 from .common import ABOUT, APP_NAME, Progress
 from .netlist_window import FILE_FILTER as NETLIST_FILTER

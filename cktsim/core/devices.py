@@ -21,7 +21,7 @@ from schemcap.core.values import parse_value
 
 from .errors import SimulationError
 from .mna import GROUND, Port, System
-from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet
+from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet, Switch, SwitchLaw
 from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
 
 
@@ -216,13 +216,16 @@ def _ac(el: Element) -> complex:
 
 @part("vdc", "vsin", "vpulse", "vpwl")
 def voltage_source(el: Element, s: System) -> None:
-    _voltage(s, el.refdes, *nodes(el, s), _ac(el), *waveform(el, s.default_edge))
+    dc, wave = waveform(el, s.default_edge)
+    row = _voltage(s, el.refdes, *nodes(el, s), _ac(el), dc, wave)
+    s.levels[el.refdes] = ("V", dc, [(row, 1.0)])
 
 
 @part("idc", ties=())  # an ideal current source does not fix a voltage
 def current_source(el: Element, s: System) -> None:
     a, b = nodes(el, s)  # current flows from pin 1 through the source to pin 2, as in SPICE
     ac, (dc, wave) = _ac(el), waveform(el, s.default_edge)
+    s.levels[el.refdes] = ("A", dc, [(row, sign) for row, sign in ((a, -1.0), (b, 1.0)) if row != GROUND])
     for node, sign in ((a, -1), (b, 1)):
         s.add_b(node, sign * ac)
         s.add_source(node, dc, wave, sign)
@@ -501,5 +504,36 @@ def mosfet_with_body(el: Element, s: System) -> None:
     s.devices.append(Mosfet(el.refdes, _model(el, s, el.props["kind"]), s, *nodes(el, s), size))
 
 
-SEMICONDUCTORS = {t for t, p in (PARTS | NETLIST_PARTS).items() if p.stamp in (diode, diode_bridge, bipolar, mosfet, jfet,
-                                                                              bipolar_with_substrate, mosfet_with_body)}
+# -- controlled switches -----------------------------------------------------------------
+def _drawn_law(el: Element) -> SwitchLaw:
+    middle, half = number(el, "threshold"), number(el, "hysteresis", 0.0)
+    if half < 0:
+        raise SimulationError(f"{el.refdes}: the hysteresis must not be negative.")
+    return SwitchLaw(number(el, "ron"), number(el, "roff"), middle + half, middle - half)
+
+
+@part("switch_v")
+def voltage_switch(el: Element, s: System) -> None:
+    a, b, *control = nodes(el, s)
+    s.devices.append(Switch(el.refdes, _drawn_law(el), s, a, b, tuple(control), el.props.get("start") == "on"))
+
+
+@part("switch_i", ties=((1, 2), (3, 4)))
+def current_switch(el: Element, s: System) -> None:
+    a, b, *control = nodes(el, s)
+    sense = _voltage(s, f"{el.refdes} control", *control)
+    s.devices.append(Switch(el.refdes, _drawn_law(el), s, a, b, (sense,), el.props.get("start") == "on"))
+
+
+@part("switch_with_model", table=NETLIST_PARTS)
+def switch_with_model(el: Element, s: System) -> None:
+    """SPICE's S, controlled by pins 3 and 4, and W, controlled by the current in the source it names."""
+    a, b, *control = nodes(el, s)
+    if not control:
+        control = [s.branch_row(el.props["sources"])]
+    law = SwitchLaw.from_model(_model(el, s, el.props["kind"]))
+    s.devices.append(Switch(el.refdes, law, s, a, b, tuple(control), el.props.get("start") == "on"))
+
+
+WITH_MODEL = {t for t, p in (PARTS | NETLIST_PARTS).items() if p.stamp in (diode, diode_bridge, bipolar, mosfet, jfet,
+                                                                              bipolar_with_substrate, mosfet_with_body, switch_with_model)}

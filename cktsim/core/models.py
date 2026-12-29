@@ -16,15 +16,18 @@ ALIASES = {
     "NPN": {"VA": "VAF", "VB": "VAR", "IK": "IKF", "PE": "VJE", "ME": "MJE", "PC": "VJC", "MC": "MJC",
             "CCS": "CJS", "PS": "VJS", "MS": "MJS"},
     "NMOS": {"VT0": "VTO", "U0": "UO"},
+    "SW": {"VTH": "VT", "IT": "VT", "ITH": "VT", "IH": "VH", "ION": "VON", "IOFF": "VOFF"},  # amperes for a current
     "NJF": {"VT0": "VTO", "CGSO": "CGS", "CGDO": "CGD"},
 }
-FAMILY = {"D": "D", "NPN": "NPN", "PNP": "NPN", "NMOS": "NMOS", "PMOS": "NMOS", "NJF": "NJF", "PJF": "NJF"}
+FAMILY = {"D": "D", "NPN": "NPN", "PNP": "NPN", "NMOS": "NMOS", "PMOS": "NMOS", "NJF": "NJF", "PJF": "NJF",
+          "SW": "SW", "VSWITCH": "SW", "CSW": "SW", "ISWITCH": "SW"}
 
 USED = {
     "D": "IS N RS CJO VJ M TT BV IBV NBV FC IKF ISR NR",
     "NPN": "IS BF NF VAF IKF ISE NE BR NR VAR IKR ISC NC RB IRB RBM RE RC CJE VJE MJE TF XTF VTF ITF "
            "CJC VJC MJC XCJC TR CJS VJS MJS FC",
     "NMOS": "LEVEL VTO KP GAMMA PHI LAMBDA RD RS CBD CBS IS PB CGSO CGDO CGBO TOX NSUB UO LD FC",
+    "SW": "VT VH RON ROFF VON VOFF",
     "NJF": "VTO BETA B LAMBDA RD RS CGS CGD PB IS FC",
 }
 # no effect here: noise, temperature laws (everything runs at 27 C), and catalogue data
@@ -117,6 +120,17 @@ class ModelLibrary:
                 elif number != 0:
                     ignored.append(key)
             self._models.setdefault(name, Model(m.group(1), kind, params, ignored))
+
+    def change(self, name: str, key: str, value: float) -> None:
+        """Give a model's parameter another value, for .step."""
+        model = self._models.get(name.strip().upper())
+        if model is None:
+            raise SimulationError(f"The .step line changes {name}({key}), but there is no model called {name}.")
+        family = FAMILY[model.kind]
+        key = ALIASES[family].get(key, key)
+        if key not in USED[family].split() + PER_AREA.get(family, []):
+            raise SimulationError(f"The .step line changes {name}({key}), but {model.kind} models have no parameter {key} here.")
+        self._models[name.strip().upper()] = replace(model, params={**model.params, key: value})
 
     def read_file(self, path: Path) -> None:
         try:
