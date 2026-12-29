@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 
 import numpy as np
 from schemcap.core.values import parse_value
+
+from .mega import meg
 
 
 class MarkerError(ValueError):
@@ -21,8 +22,7 @@ def crossings(pos: np.ndarray, y: np.ndarray, level: float) -> np.ndarray:
 
 
 def _number(text: str) -> float:
-    # M alone is milli, as everywhere in SPICE, but nobody writes MHz for millihertz
-    value = parse_value(re.sub(r"M(?=Hz$)", "Meg", text.replace(" ", "")))
+    value = parse_value(meg(text.replace(" ", "")))
     if value is None:
         raise MarkerError(f"Could not read '{text.strip()}'")
     return value
@@ -47,8 +47,7 @@ def marker_position(text: str, pos: np.ndarray, names: list[str], curve: Callabl
         at = np.log10(value) if log and value > 0 else -np.inf if log else value
         slack = 5e-6 * (1 if log else abs(pos[-1]))  # the ends themselves count, also when rounded to 6 digits
         if not pos[0] - slack <= at <= pos[-1] + slack:
-            milli = re.search(r"[0-9.]M$", text.strip())
-            raise MarkerError("Outside the simulated range" + (" (M is milli, Meg is mega)" if milli else ""))
+            raise MarkerError("Outside the simulated range" + (" (M is mega, m is milli)" if meg(text) != text else ""))
         return float(np.clip(at, pos[0], pos[-1]))
     name = _find_curve(name.strip(), names)
     level, has_count, count = rest.partition(":")

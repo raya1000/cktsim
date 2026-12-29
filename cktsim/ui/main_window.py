@@ -17,6 +17,7 @@ from ..core.analysis import simulate
 from ..core.devices import PARTS
 from ..core.errors import Cancelled, SimulationError
 from ..core.expressions import ExpressionError
+from ..core.mega import meg_directives, meg_props
 from ..core.parameters import BRACES, Parameters
 from ..core.port_numbers import follow_references, match_number, references
 from ..library import add_symbols
@@ -106,7 +107,7 @@ class SimulatorWindow(MainWindow):
             parameters = None
         for comp in drawn.components.values():
             try:
-                props = {k: parameters.text(v) if parameters else BRACES.sub("1", v) for k, v in comp.props.items()}
+                props = parameters.props(comp.props) if parameters else {k: BRACES.sub("1", v) for k, v in comp.props.items()}
             except ExpressionError as exc:
                 found.append(Issue("error", f"{comp.refdes}: {exc}.", (comp.x, comp.y), (comp.id,)))
                 props = {k: BRACES.sub("1", v) for k, v in comp.props.items()}
@@ -123,6 +124,16 @@ class SimulatorWindow(MainWindow):
             item.setData(Qt.UserRole, (issue.location, issue.item_ids))
             self.issues.insertItem(row, item)
         return found + issues
+
+    def _netlist_text(self, writer_id: str) -> str | None:
+        """Shown and exported netlists say Meg, because M is milli to every program that reads them."""
+        drawn = self.doc.schematic
+        self.doc.schematic = replace(drawn, directives=meg_directives(drawn.directives), components={
+            i: replace(c, props=meg_props(c.props)) for i, c in drawn.components.items()})
+        try:
+            return super()._netlist_text(writer_id)
+        finally:
+            self.doc.schematic = drawn
 
     def symbol_modes(self) -> tuple[SymbolMode, ...]:
         """What "Symbols for" offers: the parts this version can simulate, or every symbol."""

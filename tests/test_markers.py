@@ -17,6 +17,7 @@ def place(text, log=True):
 
 
 def test_marker_at_a_frequency_or_time():
+    assert place("0.001M") == pytest.approx(3) == place("1000000m")
     assert place("1k") == pytest.approx(3) and place("0.001 MHz") == pytest.approx(3)
     assert place("10") == 1 and place("10k") == 4  # both ends count
     assert place("2.5", log=False) == 2.5
@@ -28,7 +29,7 @@ def test_marker_at_a_level():
 
 
 @pytest.mark.parametrize("text, message", [
-    ("1", "Outside"), ("0", "Outside"), ("10M", "Meg is mega"), ("what", "Could not read"), ("OUT=", "Could not read"),
+    ("1", "Outside"), ("0", "Outside"), ("10M", "M is mega"), ("what", "Could not read"), ("OUT=", "Could not read"),
     ("OUT=-5:0", "second place"), ("X=1", "no curve"), ("OUT=-15:2", "only once"), ("OUT=-5:4", "only 3 times"), ("OUT=5", "never")])
 def test_what_is_wrong_with_a_marker(text, message):
     with pytest.raises(MarkerError, match=message):

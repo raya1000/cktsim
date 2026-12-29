@@ -9,6 +9,7 @@ from schemcap.core.netlist import Circuit
 
 from .errors import SimulationError
 from .expressions import ExpressionError
+from .mega import meg_directives, meg_props
 from .spice import Card, Definition, Instance, NetlistError, cards_of, expand, param_line
 from .sweeps import parse_step
 
@@ -25,7 +26,7 @@ class Parameters:
     """
 
     def __init__(self, directives: str, given: dict[str, float] | None = None):
-        cards = cards_of(directives.splitlines(), 1, PANEL)
+        cards = cards_of(meg_directives(directives).splitlines(), 1, PANEL)
         table: dict[str, tuple[str, Card]] = {}
         for card in cards:
             if card.word in WORDS:
@@ -55,12 +56,16 @@ class Parameters:
         """The text with each expression in braces replaced by its value. Raises ExpressionError."""
         return BRACES.sub(lambda m: expand(m.group(), self.top.param), text)
 
+    def props(self, props: dict[str, str]) -> dict[str, str]:
+        """A part's settings as the simulator reads them. Raises ExpressionError."""
+        return {k: self.text(v) for k, v in meg_props(props).items()}
+
     def apply(self, circuit: Circuit) -> Circuit:
         """The circuit with numbers in the place of its expressions."""
         elements = []
         for e in circuit.elements:
             try:
-                elements.append(replace(e, props={k: self.text(v) for k, v in e.props.items()}))
+                elements.append(replace(e, props=self.props(e.props)))
             except ExpressionError as exc:
                 raise SimulationError(f"{e.refdes}: {exc}.") from exc
         directives = "\n".join(map(self._line, self.lines))
