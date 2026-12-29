@@ -15,6 +15,7 @@ The zip also has the user guide and eight example schematics and four example ne
 - Parameters (`.param`) and expressions as part values, in schematics and netlists
 - Repeated runs with different part values (`.step`)
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
+- Node names on the schematic, the same as in the netlist and the results
 - SPICE netlists (`.cir`), opened and simulated without a schematic, with subcircuits, parameters and included files
 - S-parameters from RF ports, with Touchstone export
 - Resistors, capacitors, inductors, voltage- and current-controlled switches, coupled inductors, transformers, transmission lines, sources, ideal op-amps, diodes, bipolar transistors, MOSFETs and JFETs

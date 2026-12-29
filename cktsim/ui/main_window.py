@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QListWidgetItem, QMessageBox
+from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import Issue, build_circuit
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
@@ -23,12 +23,14 @@ from ..library import add_symbols
 from .common import ABOUT, APP_NAME, Progress
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
 from .netlist_window import is_netlist, show_netlist
+from .node_names import NodeNames
 from .results import ResultsPanel
 
 
 class SimulatorWindow(MainWindow):
     MODE_KEY = "cktsim/symbolMode"  # the settings are shared with schemcap, which has its own choice
     DEFAULT_MODE = CKTSIM.id
+    NODE_NAMES_KEY = "cktsim/nodeNames"
 
     def __init__(self, library, path: str | None = None, **kwargs):
         super().__init__(add_symbols(library), path, **kwargs)
@@ -41,8 +43,22 @@ class SimulatorWindow(MainWindow):
         self.act_open_netlist = self._action("Open SPICE &Netlist…", self.open_netlist, "Ctrl+Shift+O",
                                              "Simulate a .cir file directly, in a window of its own")
         self.recent_menu.parentWidget().insertAction(self.recent_menu.menuAction(), self.act_open_netlist)
+        self.node_names = NodeNames(self.scene)
+        self.act_node_names = self._action("&Node Names", self.show_node_names, "N",
+                                           "Show the netlist's node names on the schematic", checkable=True)
+        view_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_fit in m.actions())
+        panels = self.findChild(QDockWidget, "Symbols").toggleViewAction()
+        view_menu.insertAction(panels, self.act_node_names)
+        view_menu.insertSeparator(panels)
+        self.act_node_names.setChecked(self.settings.value(self.NODE_NAMES_KEY, False, type=bool))
+        self.node_names.set_on(self.act_node_names.isChecked())
         self._number_rf_ports()
         self._allow_expressions()
+
+    def show_node_names(self, on: bool) -> None:
+        """Draw the names that the netlist and the results use, on screen and in exported images."""
+        self.node_names.set_on(on)
+        self.settings.setValue(self.NODE_NAMES_KEY, on)
 
     def open_netlist(self) -> None:
         start = str(Path(self.doc.path).parent) if self.doc.path else self.settings.value("lastDir", str(Path.home()))

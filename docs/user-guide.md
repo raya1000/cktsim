@@ -17,6 +17,15 @@ Draw a circuit, say what to simulate, and press **F9**.
 
 The list shows the parts cktsim can simulate. To draw with every symbol, set **Symbols for**, above the list, to **General**. Run Checks (**F7**) and **F9** then still work, and **F9** names any part it cannot simulate.
 
+### Show node names
+
+Press **N**, or choose **View > Node Names**, to show the name of every node in purple on the schematic. These are the names in the netlist (**F8**) and in the results, such as `N001`. Press **N** again to hide them.
+
+- A node whose net label already shows its name gets no second one. Ground symbols are node `0`.
+- When a node has two different labels, the netlist uses one of them, and that name is shown in purple.
+- cktsim numbers the nodes without a label from top to bottom, so a number can change when you edit the drawing. Give a node a net label to keep its name.
+- Exported images include the names while they are shown. The choice is remembered.
+
 ## Say what to simulate
 
 Type one or more of these lines in the **Simulation** panel:
