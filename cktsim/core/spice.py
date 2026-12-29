@@ -144,7 +144,7 @@ def read_text(path: Path) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _cards(lines: list[str], first: int, file: str = "") -> list[Card]:
+def cards_of(lines: list[str], first: int, file: str = "") -> list[Card]:
     cards: list[Card] = []
     for number, raw in enumerate(lines, first):
         if raw.lstrip().startswith("*"):
@@ -173,6 +173,34 @@ def _assignments(text: str) -> dict[str, str]:
     found = [m for m in _ASSIGNMENT.finditer(text) if not _inside_braces(text, m.start())]
     ends = [m.start() for m in found[1:]] + [len(text)] * bool(found)
     return {m.group(1).lower(): text[m.end():end].strip().rstrip(",") for m, end in zip(found, ends, strict=True)}
+
+
+_QUOTED = re.compile(r"\{[^{}]*\}|'[^']*'|\"[^\"]*\"")
+_NEXT_NAME = re.compile(r"(?<=[\w)])[\s,]+([A-Za-z_]\w*)(?:\s+[\w.(+-]\S*)?\s*$")
+
+
+def param_line(card: Card) -> dict[str, str]:
+    """The parameters of a .param line. A name without "=" is an error: skipping it would only fail somewhere else."""
+    rest = card.text.split(None, 1)[1].strip() if len(card.text.split()) > 1 else ""
+
+    def missing(name: str, value: str) -> NetlistError:
+        return card.error(f"the parameter {name} has no \"=\". Write it as: .param {name}={value or '1k'}")
+
+    found = _assignments(rest)
+    first = _ASSIGNMENT.search(rest)
+    before = (rest[:first.start()] if first else rest).replace(",", " ").split()
+    if before and re.fullmatch(r"[A-Za-z_]\w*", before[0]):
+        raise missing(before[0], " ".join(before[1:]))
+    if before or not found:
+        raise card.error("could not read this .param line. Write it as: .param Ra=1k")
+    for name, value in found.items():
+        if not value:
+            raise card.error(f"the parameter {name} has no value. Write it as: .param {name}=1k")
+        # in "a=1k b 2k" the value of a runs on to the end
+        m = _NEXT_NAME.search(_QUOTED.sub(lambda q: "0" * len(q.group()), value))
+        if m:
+            raise missing(m.group(1), value[m.end(1):].strip())
+    return found
 
 
 def _inside_braces(text: str, position: int) -> bool:
@@ -223,7 +251,7 @@ class _Files:
         except OSError as exc:
             raise card.error(f"could not read {path}: {exc.strerror or exc}.") from exc
         self.reading.append((path, section))
-        inner = _cards(lines, 1, path.name)
+        inner = cards_of(lines, 1, path.name)
         if section:
             inner = self._section(inner, section, card, name)
         out = self.follow(inner, path.parent)
@@ -273,7 +301,7 @@ def _define(cards: list[Card]) -> tuple[Definition, list[Card], list[Card]]:
             stack.pop()
             opened.pop()
         elif word in (".param", ".params", ".parameter"):
-            here.params.update({k: (v, card) for k, v in _assignments(card.text).items()})
+            here.params.update({k: (v, card) for k, v in param_line(card).items()})
         elif word == ".model":
             words = card.text.split()
             if len(words) < 3:
@@ -304,6 +332,11 @@ _NOT_SUPPORTED = {
     "p": "coupled transmission lines", "u": "RC lines and digital parts",
     "y": "lossy transmission lines", "z": "MESFETs and IGBTs",
 }
+
+
+def expand(text: str, lookup: Callable[[str], float]) -> str:
+    """The text with each expression in braces or quotes replaced by its value."""
+    return _BRACES.sub(lambda m: repr(evaluate(m.group(m.lastindex), lookup)), text)
 
 
 class _Words:
@@ -380,13 +413,10 @@ class _Reader:
 
     def expand(self, card: Card, at: Instance, text: str | None = None) -> str:
         """The line with each expression in braces or quotes replaced by its value."""
-        def value(m: re.Match) -> str:
-            try:
-                return repr(evaluate(m.group(1) if m.group(1) is not None else m.group(2), at.param))
-            except ExpressionError as exc:
-                raise card.error(f"{exc}.") from exc
-
-        return _BRACES.sub(value, card.text if text is None else text)
+        try:
+            return expand(card.text if text is None else text, at.param)
+        except ExpressionError as exc:
+            raise card.error(f"{exc}.") from exc
 
     def name(self, ref: str, card: Card) -> None:
         if ref.lower() in self.refs:
@@ -838,7 +868,7 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
     """Read a netlist. Files it includes are looked up in ``folder``."""
     lines = text.replace("\r\n", "\n").lstrip("\ufeff").split("\n")
     title = lines[0].strip()
-    cards = _Files().follow(_cards(lines[1:], 2), folder or Path())
+    cards = _Files().follow(cards_of(lines[1:], 2), folder or Path())
     top, dots, script = _define(cards)
     # .step param lines come first: the parts need a value for the parameter, whether .param gives one or not
     first: dict[str, float] = {}

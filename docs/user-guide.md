@@ -43,9 +43,25 @@ A `.step` line repeats every analysis for each value of a part:
 | `.step V1 0 5 1` | The DC value of a source. |
 | `.step TL1.z0 list 50 75` | One setting of a part that has several. When the setting is missing, the message lists those you can use. |
 | `.step 2N3904(BF) list 100 300` | A model's parameter, for every part that uses the model. |
-| `.step param x list 1 2 5` | A `.param` value. Netlists only. |
+| `.step param Ra list 1k 2k 5k` | A parameter, described below. |
 
 Two `.step` lines give every combination. At most 200 runs are possible.
+
+### Use a parameter as a part's value
+
+A `.param` line gives a value a name. Type the name in braces wherever a part takes a number:
+
+| Where | What to type |
+| --- | --- |
+| Simulation panel | `.param Ra=1k` |
+| R1's value | `{Ra}` |
+| Another part's value | `{2*Ra}` or `{1/(2*pi*Ra*1u)}` |
+
+- The `=` is required. Without it, cktsim says which parameter lacks it.
+- One line can hold several: `.param Ra=1k Rb={2*Ra}`. Capital and small letters are the same.
+- The braces also work in analysis lines, such as `.tran 1u {5*Ra*1u}`, and in `.model` lines.
+- With `.step param Ra ...`, the `.param` line for Ra can be left out.
+- Netlists use parameters in the same way.
 
 ### Which source settings are used
 

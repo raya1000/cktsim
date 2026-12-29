@@ -319,6 +319,13 @@ def test_borrowed_models_and_other_notes():
 
 @pytest.mark.parametrize("body, line, words", [
     ("V1 1 0 5\nR1 1 0 {x}", 3, "no parameter called x"),
+    ("R1 1 0 {Ra}\n.param Ra 1k", 3, 'the parameter Ra has no "=". Write it as: .param Ra=1k'),
+    (".param a=1k Rb 2.2k\nR1 1 0 {a}", 2, 'the parameter Rb has no "=". Write it as: .param Rb=2.2k'),
+    (".param a={1k}, Rb {2*a}\nR1 1 0 {a}", 2, r"Write it as: \.param Rb=\{2\*a\}"),
+    (".param a 1 b=2\nR1 1 0 {b}", 2, ".param a=1"),
+    (".param a\nR1 1 0 1", 2, 'the parameter a has no "="'),
+    (".param a=\nR1 1 0 1", 2, "the parameter a has no value"),
+    (".param\nR1 1 0 1", 2, "could not read this .param line"),
     (".param a={b} b={a}\nR1 1 0 {a}", 3, "depends on itself"),
     ("R1 1 0 1k\nR1 1 0 1k", 3, "more than once"),
     ("R1 1 0", 2, "no value"),

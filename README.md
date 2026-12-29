@@ -58,6 +58,8 @@ circuits with diodes or transistors always show it.
 `.dc V1 0 5 0.1` sweeps a source, and `.step R1 1k 10k 1k` repeats the other
 analyses for each value of a part. Try `examples/switch_hysteresis.schx`.
 
+`.param Ra=1k` names a value, and `{Ra}` or `{2*Ra}` uses it as a part's value.
+
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be saved as a Touchstone file.
 
