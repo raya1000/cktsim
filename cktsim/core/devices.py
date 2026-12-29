@@ -20,6 +20,7 @@ import numpy as np
 from schemcap.core.netlist import Element
 from schemcap.core.values import parse_value
 
+from . import junctions
 from .errors import SimulationError
 from .mna import GROUND, Port, System
 from .planar import LIGHT, Microstrip, Shape, Stripline, series_and_shunt
@@ -487,6 +488,15 @@ def _size(el: Element, key: str, most: float = 0.1) -> float:
 
 
 @dataclass(frozen=True)
+class Planar:
+    """What the notes say about a microstrip or stripline part."""
+    refdes: str
+    outside: list[str]  # the dimensions outside the range of the formulas
+    highest: float  # the frequency up to which they were made
+    join: bool = False  # it is a plain connection in transient analysis
+
+
+@dataclass(frozen=True)
 class PlanarLine:
     refdes: str
     shape: Shape
@@ -547,30 +557,36 @@ class _Waves:
     where a line with resistance has no finite impedance, nor at half a wavelength, nor with a very high loss.
     """
 
-    def __init__(self, line: PlanarLine):
+    def __init__(self, line: PlanarLine, length: Callable[[np.ndarray], np.ndarray] | None = None):
+        """``length`` is for a line whose length changes with frequency."""
         self.line = line
+        self.length = length or (lambda _freqs: line.length)
         self.freqs = None
         self.terms: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
 
     def term(self, mode: int, which: int, factor: float) -> Callable[[np.ndarray], np.ndarray]:
         def values(freqs: np.ndarray) -> np.ndarray:
             if self.freqs is not freqs:
-                self.freqs, self.terms = freqs, [self._terms(*both) for both in series_and_shunt(
+                self.freqs, self.terms = freqs, [self._terms(*both, self.length(freqs)) for both in series_and_shunt(
                     self.line.shape, freqs, self.line.resistivity, self.line.tand)]
             return factor * self.terms[mode][which]
         return values
 
-    def _terms(self, series: np.ndarray, shunt: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        travel = np.sqrt(series * shunt) * self.line.length
+    @staticmethod
+    def _terms(series: np.ndarray, shunt: np.ndarray, length: float | np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        travel = np.sqrt(series * shunt) * length
         still = travel == 0
-        share = np.where(still, 1.0, -np.expm1(-travel) / np.where(still, 1.0, travel)) * self.line.length
+        share = np.where(still, 1.0, -np.expm1(-travel) / np.where(still, 1.0, travel)) * length
         return 1 + np.exp(-travel), series * share, shunt * share
 
 
-def _planar(s: System, line: PlanarLine, modes: list[tuple[int, int, tuple, tuple]]) -> None:
-    """``modes`` has the two rows to fill, and the near and far end as in :func:`_arrives`."""
-    s.lines.append(line)
-    waves = _Waves(line)
+def _planar(s: System, line: PlanarLine, modes: list[tuple[int, int, tuple, tuple]],
+            length: Callable[[np.ndarray], np.ndarray] | None = None) -> None:
+    """``modes`` has the two rows to fill, and the near and far end as in :func:`_arrives`.
+
+    With a ``length`` for each frequency, in AC analysis, the line's own length counts in the others.
+    """
+    waves = _Waves(line, length)
     for n, (mode, (row, other, near, far)) in enumerate(zip(line.shape.modes(), modes, strict=True)):
         delay = line.length * math.sqrt(mode.permittivity) / LIGHT
         _arrives(s, row, near, far, mode.z, delay, s.add_still)
@@ -587,8 +603,14 @@ def _planar(s: System, line: PlanarLine, modes: list[tuple[int, int, tuple, tupl
 @part("microstrip", "mline", "sline", ties=((1, 2, 0),), dc_ties=((1, 2),))
 def planar_single(el: Element, s: System) -> None:
     a, b = nodes(el, s)
-    i, j = _port_current(s, f"{el.refdes} in", a, GROUND), _port_current(s, f"{el.refdes} out", b, GROUND)
-    _planar(s, planar_line(el, s), [(i, j, ([(a, 1.0)], [(i, 1.0)]), ([(b, 1.0)], [(j, 1.0)]))])
+    line = planar_line(el, s)
+    s.planar.append(Planar(el.refdes, line.shape.outside(), line.shape.highest))
+    _planar_two_port(s, line, el.refdes, a, b)
+
+
+def _planar_two_port(s: System, line: PlanarLine, name: str, a: int, b: int, length=None) -> None:
+    i, j = _port_current(s, f"{name} in", a, GROUND), _port_current(s, f"{name} out", b, GROUND)
+    _planar(s, line, [(i, j, ([(a, 1.0)], [(i, 1.0)]), ([(b, 1.0)], [(j, 1.0)]))], length)
 
 
 @part("mcoupled", "scoupled", ties=((1, 2, 3, 4, 0),), dc_ties=((1, 2), (3, 4)))
@@ -598,7 +620,9 @@ def planar_pair(el: Element, s: System) -> None:
     amps = [_port_current(s, f"{el.refdes} pin {n}", node, GROUND) for n, node in enumerate(pins, 1)]
     p1, p2, p3, p4 = pins
     i1, i2, i3, i4 = amps
-    _planar(s, planar_line(el, s), [
+    line = planar_line(el, s)
+    s.planar.append(Planar(el.refdes, line.shape.outside(), line.shape.highest))
+    _planar(s, line, [
         (row, other, ([(p1, 1.0), (p4, sign)], [(i1, 1.0), (i4, sign)]), ([(p2, 1.0), (p3, sign)], [(i2, 1.0), (i3, sign)]))
         for sign, row, other in ((1.0, i1, i2), (-1.0, i4, i3))])
 
@@ -606,6 +630,129 @@ def planar_pair(el: Element, s: System) -> None:
 @part(*SUBSTRATES, ties=())
 def substrate(el: Element, s: System) -> None:
     """Has no pins; the lines look it up by name."""
+
+
+# -- microstrip junctions ---------------------------------------------------------------
+def junction_shapes(el: Element, s: System, *keys: str) -> list[Microstrip]:
+    """A line of each of the part's widths, on its substrate."""
+    below = _substrate(el, s, "msubstrate")
+    er, thickness, height = _material(below)["er"], length(below, "t"), _size(below, "h")
+    return [Microstrip(_size(el, key), er, thickness, height=height) for key in keys]
+
+
+def _tell(el: Element, s: System, found: junctions.Junction, join: bool = False) -> None:
+    s.planar.append(Planar(el.refdes, found.outside, found.highest, join))
+
+
+def _ac_capacitance(s: System, a: int, farads: float) -> None:
+    s.add_varying(a, a, lambda freqs: 2j * np.pi * freqs * farads)
+
+
+def _ac_inductance(s: System, name: str, a: int, b: int, henries: float) -> None:
+    """In AC analysis only; elsewhere a connection. The junctions' negative values would be unstable in time."""
+    i = _voltage(s, name, a, b)
+    s.add_varying(i, i, lambda freqs: -2j * np.pi * freqs * henries)
+
+
+@part("mopen", ties=((1, 0),), dc_ties=())
+def microstrip_open(el: Element, s: System) -> None:
+    (a,) = nodes(el, s)
+    (line,) = junction_shapes(el, s, "w")
+    _tell(el, s, junctions.Junction(line.outside()))
+    _capacitance(s, a, GROUND, junctions.open_end(line))
+
+
+@part("mgap", ties=((1, 2, 0),), dc_ties=())
+def microstrip_gap(el: Element, s: System) -> None:
+    a, b = nodes(el, s)
+    found = junctions.gap(*junction_shapes(el, s, "w1", "w2"), _size(el, "s"))
+    _tell(el, s, found)
+    _capacitance(s, a, b, found.across)
+    for node, farads in zip((a, b), found.ends, strict=True):
+        _capacitance(s, node, GROUND, farads)
+
+
+@part("mstep", ties=((1, 2, 0),), dc_ties=((1, 2),))
+def microstrip_step(el: Element, s: System) -> None:
+    found = junctions.step(*junction_shapes(el, s, "w1", "w2"))
+    _tell(el, s, found)
+    middle = s.internal(f"{el.refdes} middle")
+    for n, (node, henries) in enumerate(zip(nodes(el, s), found.arms, strict=True), 1):
+        _inductance(s, f"{el.refdes} pin {n}", node, middle, henries)
+    _capacitance(s, middle, GROUND, found.shunt)
+
+
+@part("mbend", "mmbend", ties=((1, 2, 0),), dc_ties=((1, 2),))
+def microstrip_bend(el: Element, s: System) -> None:
+    found = junctions.bend(*junction_shapes(el, s, "w"), mitered=part_type(el) == "mmbend")
+    _tell(el, s, found, join=True)
+    middle = s.internal(f"{el.refdes} middle")
+    for n, (node, henries) in enumerate(zip(nodes(el, s), found.arms, strict=True), 1):
+        _ac_inductance(s, f"{el.refdes} pin {n}", node, middle, henries)
+    _ac_capacitance(s, middle, found.shunt)
+
+
+@part("mtee", ties=((1, 2, 3, 0),), dc_ties=((1, 2, 3),))
+def microstrip_tee(el: Element, s: System) -> None:
+    shapes = junction_shapes(el, s, "w1", "w2", "w3")
+    found = junctions.tee(*shapes)
+    _tell(el, s, found, join=True)
+    material = _material(_substrate(el, s, "msubstrate"))
+    middle = s.internal(f"{el.refdes} middle")
+    s.add_varying(middle, middle, lambda freqs: 1j * found.at(freqs)[2])
+    for n, (node, shape) in enumerate(zip(nodes(el, s), shapes, strict=True)):
+        name = f"{el.refdes} pin {n + 1}"
+        inside = s.internal(f"{name} inside") if n < 2 else middle
+        line = PlanarLine(el.refdes, shape, 0.0, material["rho"], material["tand"])
+        _planar_two_port(s, line, name, node, inside, lambda freqs, n=n: found.at(freqs)[0][n])
+        if n < 2:  # a transformer: turns * V(inside) = V(middle), and the current into the middle is I / turns
+            i = s.branch(f"{name} transformer")
+            s.add_g(inside, i, 1.0)
+            s.add_g(i, middle, -1.0)
+            for add, turns in ((s.add_varying, lambda freqs, n=n: found.at(freqs)[1][n]), (s.add_still, 1.0)):
+                add(i, inside, turns)
+            s.add_varying(middle, i, lambda freqs, n=n: -1 / found.at(freqs)[1][n])
+            s.add_still(middle, i, -1.0)
+
+
+@part("mcross", ties=((1, 2, 3, 4, 0),), dc_ties=((1, 2, 3, 4),))
+def microstrip_cross(el: Element, s: System) -> None:
+    shapes = junction_shapes(el, s, "w1", "w2", "w3", "w4")
+    found = junctions.cross([shape.width for shape in shapes], shapes[0].er, shapes[0].height)
+    _tell(el, s, found, join=True)
+    middles = [s.internal(f"{el.refdes} middle {n}") for n in (1, 2)]
+    for n, node in enumerate(nodes(el, s)):
+        _ac_inductance(s, f"{el.refdes} pin {n + 1}", node, middles[n % 2], found.arms[n])
+        _ac_capacitance(s, node, found.ends[n])
+    _ac_inductance(s, f"{el.refdes} middle", *middles, found.middle)
+
+
+def radial_stub(el: Element, s: System) -> junctions.RadialStub:
+    material = _material(_substrate(el, s, "msubstrate"))
+    inner, outer, angle = _size(el, "ri"), _size(el, "ro"), positive(el, "alpha")
+    if outer <= inner:
+        raise SimulationError(f"{el.refdes}: the outer radius must be larger than the inner one.")
+    if angle >= 360:
+        raise SimulationError(f"{el.refdes}: the angle must be less than 360 degrees.")
+    (line,) = junction_shapes(el, s, "ro")
+    return junctions.radial_stub(line, inner, outer, math.radians(angle), material["rho"], material["tand"])
+
+
+@part("mrstub", ties=((1, 0),), dc_ties=())
+def microstrip_radial_stub(el: Element, s: System) -> None:
+    (a,) = nodes(el, s)
+    found = radial_stub(el, s)
+    _tell(el, s, found)
+    # in AC analysis its admittance; elsewhere an inductance and a capacitance in series, with v between them
+    i, v = _port_current(s, el.refdes, a, GROUND), s.internal(f"{el.refdes} inside")
+    s.add_varying(i, i, lambda freqs: np.full(len(freqs), -1.0))
+    s.add_varying(i, a, found.admittance)
+    s.add_varying(v, v, lambda freqs: np.ones(len(freqs)))
+    s.add_still(i, a, 1.0)
+    s.add_still(i, v, -1.0)
+    s.add_still_c(i, i, -found.series)
+    s.add_still(v, i, -1.0)
+    s.add_still_c(v, v, found.shunt)
 
 
 # -- semiconductors ------------------------------------------------------------------

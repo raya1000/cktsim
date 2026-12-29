@@ -249,5 +249,6 @@ def test_examples(lib):
         return 20 * np.log10(np.abs(result.s.values[np.abs(result.s.freqs - f).argmin(), :, 0]))
 
     assert s("microstrip_filter", 2.45e9)[1] > -1.6 and s("microstrip_filter", 1.8e9)[1] < -45
+    assert s("microstrip_feed", 5e9)[0] < -25 and s("microstrip_feed", 5e9)[1] > -0.1
     _match, through, coupled, isolated = s("stripline_coupler", 2e9)
     assert through > -0.6 and coupled == pytest.approx(-10, abs=0.2) and isolated < -40

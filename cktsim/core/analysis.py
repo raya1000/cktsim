@@ -226,8 +226,8 @@ def _notes(circuit: Circuit, system: System) -> list[str]:
             model = system.models.lookup(el.props.get("model", ""))
             if model.ignored:
                 notes[model.name] = f"Model {model.name}: these parameters are not used: {', '.join(model.ignored)}."
-    return list(notes.values()) + [f"{line.refdes}: {', '.join(line.shape.outside())}. The result is less accurate there."
-                                   for line in system.lines if line.shape.outside()]
+    return list(notes.values()) + [f"{p.refdes}: {', '.join(p.outside)}. The result is less accurate there."
+                                   for p in system.planar if p.outside]
 
 
 Progress = Callable[[float], bool]
@@ -391,9 +391,12 @@ def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | Non
         if ignored:
             notes.append(f"The initial values of {', '.join(ignored)} were not used. Add uic to the end of the .tran line "
                          "to start from them.")
-    if system.lines:
-        notes.append(f"{', '.join(line.refdes for line in system.lines)}: transient analysis leaves out the loss of microstrip "
-                     "and stripline, and how they change with frequency.")
+    joins = [p.refdes for p in system.planar if p.join]
+    if len(joins) < len(system.planar):
+        notes.append(f"{', '.join(p.refdes for p in system.planar if not p.join)}: transient analysis leaves out the loss of "
+                     "microstrip and stripline, and how they change with frequency.")
+    if joins:
+        notes.append(f"{', '.join(joins)}: transient analysis treats bends, tees and crosses as plain connections.")
     times, states, bias = run_transient(system, span, progress)
     keep = times >= span.start
     currents = {name: states[keep, row] for name, row in system.currents().items()}
@@ -421,10 +424,10 @@ def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path |
             system.add_matrix(system.add_c, dev.nodes, dev.capacitance(u))
     if sweep:
         freqs = sweep.frequencies()
-        high = [line for line in system.lines if freqs[-1] > line.shape.highest * (1 + 1e-9)]
+        high = [p for p in system.planar if freqs[-1] > p.highest * (1 + 1e-9)]
         if high:
-            results.notes.append(f"{', '.join(line.refdes for line in high)}: the microstrip formulas were made for frequencies "
-                                 f"up to {min(line.shape.highest for line in high) / 1e9:.3g} GHz at this height.")
+            results.notes.append(f"{', '.join(p.refdes for p in high)}: the microstrip formulas were made for frequencies "
+                                 f"up to {min(p.highest for p in high) / 1e9:.3g} GHz at this height.")
         ports, problem = _numbered_ports(system)
         if problem:
             results.notes.append(problem)

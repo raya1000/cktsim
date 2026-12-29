@@ -173,18 +173,25 @@ These parts are drawn by their dimensions. cktsim works out their impedance, del
 | Microstrip line on a substrate | Microstrip | One line between two pins |
 | Microstrip coupled lines | Microstrip | 1-2 is one line, 4-3 the other |
 | Microstrip line | Microstrip | A simple one, with its own permittivity and height. It has no metal thickness and no loss. |
+| Microstrip open end | Microstrip | Goes on the end of a line that stops |
+| Microstrip gap, step | Microstrip | Between two line ends. Each width belongs to the pin with the same number. |
+| Microstrip bend, mitered bend | Microstrip | A right-angle corner |
+| Microstrip T-junction | Microstrip | 1-2 is the through line, 3 the branch |
+| Microstrip cross | Microstrip | Left, top, right, bottom |
+| Microstrip radial stub | Microstrip | A fan. Its width at the pin is the inner radius times the angle. |
 | Stripline | Stripline | One line between two pins |
 | Stripline coupled lines | Stripline | 1-2 is one line, 4-3 the other |
 
 1. Place a **Microstrip substrate** or a **Stripline substrate** and type its values. It has no pins.
 2. Place the lines. Each one's **Substrate** is the name of that part, such as `Subst1`.
-3. Add RF ports and an `.ac` line for S-parameters. Try `examples/microstrip_filter.schx` and `examples/stripline_coupler.schx`.
+3. Add RF ports and an `.ac` line for S-parameters. Try `examples/microstrip_filter.schx`, `examples/microstrip_feed.schx` and `examples/stripline_coupler.schx`.
 
 - **Type lengths with a unit:** `3mm`, `20mil`, `35um`, `1cm` or `0.5in`. A plain `3` is 3 meters. cktsim refuses widths, spacings and thicknesses above 0.1 m, and lines longer than 10 m.
 - **The ground planes are node 0.** They have no pins, so the circuit needs a ground symbol somewhere.
 - **A strip that is not midway** between its planes: type the distance from the lower plane to the strip as **h1** of the stripline substrate. Coupled striplines must be midway.
 - **`.step` and `.param` work** on dimensions, such as `.step TL1.w list 1m 2m 3m` or `.step Subst1.er list 4.2 4.4 4.6`. In a `.step` line `1m` is 1 mm; do not use `cm` or `in` there or inside braces.
-- **An open end** of a coupled line gives a "not connected" warning, which you can ignore. The fringing field at an open end is not included. It makes a real line act slightly longer, by roughly 0.4 times the substrate height.
+- **Put a Microstrip open end on every line that stops.** The field beyond the end makes the line act longer, by roughly 0.4 times the substrate height. Without this part, a pin left open gives a "not connected" warning and the line acts too short.
+- **Where to measure lines from:** a line ends where the junction begins. At a bend, T-junction or cross, that is the edge of the square where the lines meet, not its middle. At a step, gap or open end, it is the end of the metal.
 
 How closely the low-frequency impedance agrees with a numerical solution of the cross-section:
 
@@ -196,12 +203,27 @@ How closely the low-frequency impedance agrees with a numerical solution of the 
 | Stripline, a fifth or a tenth of the way up | 1.2% or 2.5% |
 | Coupled stripline | 3% |
 
+How closely the microstrip junctions agree with a numerical solution at low frequency, for metal without thickness:
+
+| Part | Equations | Agreement |
+| --- | --- | --- |
+| Open end | Kirschning, Jansen and Koster | 6% |
+| Gap | Kirschning, Jansen and Koster | About 15% for a gap from 0.2 to 0.5 of the height, on a substrate with a permittivity near 10 |
+| Step | Fitted to the numerical solution, because the published equations were up to twofold off | 15% for the capacitance, 10% for the inductance |
+| Bend | Kirschning, Jansen and Koster | On a 1 mm substrate, 0.08 nH and roughly 10% of the capacitance |
+| Mitered bend | Kirschning, Jansen and Koster | Not compared |
+| T-junction | Hammerstad | As if each line were up to 0.35 times the height longer or shorter |
+| Cross | Garg and Bahl, adapted here to other permittivities | On a 1 mm substrate, 0.006 pF and 0.03 nH |
+| Radial stub | A line that gets wider, with an open end | 10% for the capacitance |
+
+How the junctions change with frequency has not been compared. The equations for bends were made for up to 12 GHz on a 1 mm substrate, and up to 24 GHz on a 0.5 mm one.
+
 The Results panel says when a part's dimensions, or the frequency, are outside the range the equations were made for.
 
 - **AC and S-parameters** include the loss of metal and dielectric, and the way microstrip changes with frequency. Metal is taken as smooth, so rough copper loses more than shown.
-- **Transient analysis and the operating point** leave out loss and that change with frequency. Very short lines make transient analysis slow, because the time step cannot be longer than the shortest line's delay.
-- **An exported SPICE netlist** has an ideal lossless line in the place of each single line. Coupled lines are left out, with a comment that says so.
-- Bends, steps, gaps, tees, crosses, open ends and radial stubs are not supported yet. Lines couple only when they are drawn as a coupled part.
+- **Transient analysis and the operating point** leave out loss and that change with frequency. Bends, T-junctions and crosses are plain connections there, and a radial stub is an inductor and a capacitor. Very short lines make transient analysis slow, because the time step cannot be longer than the shortest line's delay.
+- **An exported SPICE netlist** has an ideal lossless line in the place of each single line. Open ends, gaps, steps and radial stubs become capacitors and inductors, and bends, T-junctions and crosses plain connections. Coupled lines are left out, with a comment that says so.
+- There are no junctions for stripline. Lines couple only when they are drawn as a coupled part.
 
 ## Limits
 

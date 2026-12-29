@@ -4,7 +4,7 @@
   "title": "Coupled-line band-pass filter, 2.45 GHz",
   "components": [
     {
-      "id": "a1004418609b",
+      "id": "7fafb8edb771",
       "symbol": "rfport",
       "at": [
         -60,
@@ -20,7 +20,7 @@
       }
     },
     {
-      "id": "93a696d1e11b",
+      "id": "9c569d2f740a",
       "symbol": "ground",
       "at": [
         -60,
@@ -32,7 +32,7 @@
       "props": {}
     },
     {
-      "id": "4cc539ff4634",
+      "id": "d3eb3265ca91",
       "symbol": "mcoupled",
       "at": [
         80,
@@ -44,16 +44,46 @@
       "props": {
         "subst": "Subst1",
         "w": "1.4mm",
-        "l": "18.67mm",
+        "l": "18.43mm",
         "s": "0.23mm"
       }
     },
     {
-      "id": "1a2a2dfda3b3",
+      "id": "7528337b05fb",
+      "symbol": "mopen",
+      "at": [
+        150,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS5",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.4mm"
+      }
+    },
+    {
+      "id": "d271df70d537",
+      "symbol": "mopen",
+      "at": [
+        10,
+        40
+      ],
+      "rotation": 180,
+      "mirror": false,
+      "refdes": "MS6",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.4mm"
+      }
+    },
+    {
+      "id": "b415fda986d3",
       "symbol": "mcoupled",
       "at": [
         160,
-        60
+        120
       ],
       "rotation": 0,
       "mirror": false,
@@ -61,16 +91,46 @@
       "props": {
         "subst": "Subst1",
         "w": "1.72mm",
-        "l": "18.26mm",
+        "l": "18.03mm",
         "s": "0.91mm"
       }
     },
     {
-      "id": "0f0498d6bf13",
+      "id": "229d7c901920",
+      "symbol": "mopen",
+      "at": [
+        230,
+        100
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS7",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.72mm"
+      }
+    },
+    {
+      "id": "5a7001e06955",
+      "symbol": "mopen",
+      "at": [
+        90,
+        140
+      ],
+      "rotation": 180,
+      "mirror": false,
+      "refdes": "MS8",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.72mm"
+      }
+    },
+    {
+      "id": "96a7e22c6c8e",
       "symbol": "mcoupled",
       "at": [
         240,
-        100
+        220
       ],
       "rotation": 0,
       "mirror": false,
@@ -78,16 +138,46 @@
       "props": {
         "subst": "Subst1",
         "w": "1.72mm",
-        "l": "18.26mm",
+        "l": "18.03mm",
         "s": "0.91mm"
       }
     },
     {
-      "id": "792959ecf647",
+      "id": "593d4e58d310",
+      "symbol": "mopen",
+      "at": [
+        310,
+        200
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS9",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.72mm"
+      }
+    },
+    {
+      "id": "23c0b8f6b0b4",
+      "symbol": "mopen",
+      "at": [
+        170,
+        240
+      ],
+      "rotation": 180,
+      "mirror": false,
+      "refdes": "MS10",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.72mm"
+      }
+    },
+    {
+      "id": "b8028f085a21",
       "symbol": "mcoupled",
       "at": [
         320,
-        140
+        320
       ],
       "rotation": 0,
       "mirror": false,
@@ -95,16 +185,46 @@
       "props": {
         "subst": "Subst1",
         "w": "1.4mm",
-        "l": "18.67mm",
+        "l": "18.43mm",
         "s": "0.23mm"
       }
     },
     {
-      "id": "4393517bc4aa",
+      "id": "0da91c6ef5f6",
+      "symbol": "mopen",
+      "at": [
+        390,
+        300
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "MS11",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.4mm"
+      }
+    },
+    {
+      "id": "77c177dde057",
+      "symbol": "mopen",
+      "at": [
+        250,
+        340
+      ],
+      "rotation": 180,
+      "mirror": false,
+      "refdes": "MS12",
+      "props": {
+        "subst": "Subst1",
+        "w": "1.4mm"
+      }
+    },
+    {
+      "id": "65540f2d277a",
       "symbol": "rfport",
       "at": [
         400,
-        200
+        380
       ],
       "rotation": 0,
       "mirror": false,
@@ -116,11 +236,11 @@
       }
     },
     {
-      "id": "dfae1d7ed5ad",
+      "id": "75972b163925",
       "symbol": "ground",
       "at": [
         400,
-        240
+        420
       ],
       "rotation": 0,
       "mirror": false,
@@ -128,11 +248,11 @@
       "props": {}
     },
     {
-      "id": "2fb51db0e607",
+      "id": "bf6502b398a4",
       "symbol": "msubstrate",
       "at": [
-        280,
-        -20
+        400,
+        20
       ],
       "rotation": 0,
       "mirror": false,
@@ -148,7 +268,7 @@
   ],
   "wires": [
     {
-      "id": "a59d7b869688",
+      "id": "08f1c0f25ab8",
       "points": [
         [
           -60,
@@ -161,15 +281,54 @@
       ]
     },
     {
-      "id": "82ebc815f8d4",
+      "id": "e5fdfdbfb4ca",
+      "points": [
+        [
+          120,
+          40
+        ],
+        [
+          120,
+          100
+        ]
+      ]
+    },
+    {
+      "id": "cb4ec59dd751",
+      "points": [
+        [
+          200,
+          140
+        ],
+        [
+          200,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "c21364a81cfb",
+      "points": [
+        [
+          280,
+          240
+        ],
+        [
+          280,
+          300
+        ]
+      ]
+    },
+    {
+      "id": "f7938f83f15d",
       "points": [
         [
           360,
-          160
+          340
         ],
         [
           400,
-          160
+          340
         ]
       ]
     }
@@ -441,6 +600,83 @@
         {
           "key": "s",
           "label": "Spacing",
+          "default": "1m",
+          "unit": "m",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "mopen": {
+      "id": "mopen",
+      "name": "Microstrip open end",
+      "category": "Microstrip",
+      "refPrefix": "MS",
+      "description": "End effect of an open-circuited line. Refers to a substrate block by name. For the custom solver (no SPICE line).",
+      "labelAt": [
+        0,
+        -22
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              -30,
+              0
+            ],
+            [
+              -10,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "poly",
+          "points": [
+            [
+              -14,
+              5
+            ],
+            [
+              -6,
+              -5
+            ],
+            [
+              14,
+              -5
+            ],
+            [
+              6,
+              5
+            ]
+          ],
+          "fill": true
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -30,
+            0
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "subst",
+          "label": "Substrate",
+          "default": "Subst1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "w",
+          "label": "Width",
           "default": "1m",
           "unit": "m",
           "numeric": true,

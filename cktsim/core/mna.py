@@ -44,6 +44,7 @@ class System:
         self._d: list[tuple[int, int, float, float]] = []
         self._varying: list[tuple[int, int, Callable[[np.ndarray], np.ndarray]]] = []  # AC only: value at each frequency
         self._still: list[tuple[int, int, float, float]] = []  # DC and transient only, as in _d
+        self._still_c: list[tuple[int, int, float]] = []  # transient only, as in _c
         self._b: dict[int, complex] = {}  # AC sources
         self._dc: dict[int, float] = {}  # DC sources
         self.waves: list[tuple[int, float, Callable]] = []  # (row, factor, waveform): sources in the time domain
@@ -57,7 +58,7 @@ class System:
         self.default_edge = 1e-9  # for a pulse whose rise or fall time is zero
         self.models = None  # a ModelLibrary, for the parts that name a model
         self.substrates: dict = {}  # name in small letters -> its part, for microstrip and stripline
-        self.lines: list = []  # the microstrip and stripline parts, as devices.PlanarLine
+        self.planar: list = []  # what to tell about each microstrip and stripline part, as devices.Planar
 
     @property
     def size(self) -> int:
@@ -113,6 +114,11 @@ class System:
         if row != GROUND and col != GROUND:
             self._still.append((row, col, value, delay))
 
+    def add_still_c(self, row: int, col: int, value: float) -> None:
+        """Like :meth:`add_c`, but not in AC analysis."""
+        if row != GROUND and col != GROUND:
+            self._still_c.append((row, col, value))
+
     def add_b(self, row: int, value: complex) -> None:
         if row != GROUND:
             self._b[row] = self._b.get(row, 0) + value
@@ -158,7 +164,7 @@ class System:
     def time_equations(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[int, int, float, float]]]:
         """G, C and the constant sources as dense arrays, and the delayed terms (row, column, value, delay)."""
         g, c = np.zeros((self.size, self.size)), np.zeros((self.size, self.size))
-        for matrix, entries in ((g, self._g), (c, self._c)):
+        for matrix, entries in ((g, self._g), (c, self._c + self._still_c)):
             for row, col, value in entries:
                 matrix[row, col] += value
         delayed = self._d + self._still
