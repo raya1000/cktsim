@@ -236,7 +236,8 @@ def test_operating_point_uses_dc_or_the_value_at_time_zero(tmp_path):
     assert any("R3" in note for note in netlist.notes)
 
 
-@pytest.mark.parametrize("name", [p.stem for p in sorted(EXAMPLES.glob("*.schx"))])
+@pytest.mark.parametrize("name", [p.stem for p in sorted(EXAMPLES.glob("*.schx"))
+                                  if p.stem not in ("microstrip_filter", "stripline_coupler")])  # SPICE has no such parts
 def test_an_exported_schematic_reads_back_the_same(lib, name):
     sch, _ = fileio.load(EXAMPLES / f"{name}.schx", lib)
     circuit = build_circuit(sch, lib)

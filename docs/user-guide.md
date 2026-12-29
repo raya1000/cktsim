@@ -164,11 +164,50 @@ Drag to pan a plot, use the wheel to zoom, and right-click for more, including e
 
 - **Your own symbols:** a copy of a built-in part, made from the **Library** menu, simulates as that part. For another symbol, open the symbol editor's SPICE tab and type a part such as `resistor` under **Simulate as**. The pins must have the same numbers as that part's.
 
+## Microstrip and stripline
+
+These parts are drawn by their dimensions. cktsim works out their impedance, delay and loss from closed-form equations.
+
+| Part | Where | Pins |
+| --- | --- | --- |
+| Microstrip line on a substrate | Microstrip | One line between two pins |
+| Microstrip coupled lines | Microstrip | 1-2 is one line, 4-3 the other |
+| Microstrip line | Microstrip | A simple one, with its own permittivity and height. It has no metal thickness and no loss. |
+| Stripline | Stripline | One line between two pins |
+| Stripline coupled lines | Stripline | 1-2 is one line, 4-3 the other |
+
+1. Place a **Microstrip substrate** or a **Stripline substrate** and type its values. It has no pins.
+2. Place the lines. Each one's **Substrate** is the name of that part, such as `Subst1`.
+3. Add RF ports and an `.ac` line for S-parameters. Try `examples/microstrip_filter.schx` and `examples/stripline_coupler.schx`.
+
+- **Type lengths with a unit:** `3mm`, `20mil`, `35um`, `1cm` or `0.5in`. A plain `3` is 3 meters. cktsim refuses widths, spacings and thicknesses above 0.1 m, and lines longer than 10 m.
+- **The ground planes are node 0.** They have no pins, so the circuit needs a ground symbol somewhere.
+- **A strip that is not midway** between its planes: type the distance from the lower plane to the strip as **h1** of the stripline substrate. Coupled striplines must be midway.
+- **`.step` and `.param` work** on dimensions, such as `.step TL1.w list 1m 2m 3m` or `.step Subst1.er list 4.2 4.4 4.6`. In a `.step` line `1m` is 1 mm; do not use `cm` or `in` there or inside braces.
+- **An open end** of a coupled line gives a "not connected" warning, which you can ignore. The fringing field at an open end is not included. It makes a real line act slightly longer, by roughly 0.4 times the substrate height.
+
+How closely the low-frequency impedance agrees with a numerical solution of the cross-section:
+
+| Part | Within |
+| --- | --- |
+| Microstrip line | 0.3% |
+| Coupled microstrip | 2.2% |
+| Stripline, midway | 0.7% |
+| Stripline, a fifth or a tenth of the way up | 1.2% or 2.5% |
+| Coupled stripline | 3% |
+
+The Results panel says when a part's dimensions, or the frequency, are outside the range the equations were made for.
+
+- **AC and S-parameters** include the loss of metal and dielectric, and the way microstrip changes with frequency. Metal is taken as smooth, so rough copper loses more than shown.
+- **Transient analysis and the operating point** leave out loss and that change with frequency. Very short lines make transient analysis slow, because the time step cannot be longer than the shortest line's delay.
+- **An exported SPICE netlist** has an ideal lossless line in the place of each single line. Coupled lines are left out, with a comment that says so.
+- Bends, steps, gaps, tees, crosses, open ends and radial stubs are not supported yet. Lines couple only when they are drawn as a coupled part.
+
 ## Limits
 
 - `.model` lines for diodes, bipolar transistors, level 1 MOSFETs and JFETs are read. VDMOS models are not, which rules out many makers' power MOSFET files. `.subckt` models work in netlists, not in schematics.
 - Op-amps are ideal: no bandwidth, supply or slew limit.
-- Transmission lines are lossless.
+- Transmission lines are lossless, except microstrip and stripline in AC analysis.
 - Everything is at 27 °C. There is no noise analysis.
 - Sources in a schematic have no AC phase setting. In a netlist they do.
 

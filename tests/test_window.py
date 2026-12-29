@@ -246,3 +246,14 @@ def test_drawn_switch_example(qtbot, lib):
     assert tran.shown() == ["OUT"]
     closes = tran.x[np.flatnonzero(tran.curves["OUT @ R1=1k"] < 2.5)[0]]
     assert closes == pytest.approx(np.arcsin(0.5) / (2e3 * np.pi), abs=2e-6)  # at 0.5 V + 0.5 V of 2 V
+
+
+def test_exported_netlist_has_ideal_lines_for_microstrip(qtbot, lib):
+    from schemcap.core import edits
+
+    win = SimulatorWindow(lib, "examples/microstrip_filter.schx", offer_recovery=False)
+    qtbot.addWidget(win)
+    edits.place_component(win.doc.schematic, lib, "mline", 0, 400)
+    text = win._netlist_text("spice")
+    line = next(ln for ln in text.splitlines() if ln.startswith("TL1 "))
+    assert "Z0=" in line and "TD=" in line and "MS1 (mcoupled) has no SPICE model" in text
