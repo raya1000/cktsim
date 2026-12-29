@@ -25,6 +25,7 @@ from ..library import data_files
 from .errors import SimulationError
 from .expressions import ExpressionError, evaluate
 from .models import FAMILY, ModelLibrary
+from .sweeps import parse_step
 
 EXTENSIONS = (".cir", ".net", ".ckt", ".sp", ".spi", ".spice")
 MAX_DEPTH = 30  # of files inside each other
@@ -35,8 +36,8 @@ SMALLEST_OHMS = 1e-3  # stands in for zero ohms, as in ngspice
 
 # lines that ask for output or tune another program's solver: nothing is lost without them
 SILENT = {".end", ".print", ".plot", ".probe", ".save", ".width", ".title", ".options", ".option", ".opt", ".backanno"}
-ANALYSES = {".ac", ".tran", ".op", ".sp"}
-SWITCHES = {".if", ".elseif", ".else", ".endif", ".func", ".step"}  # the circuit is not the same without them
+ANALYSES = {".ac", ".tran", ".op", ".sp", ".dc"}
+CHOICES = {".if", ".elseif", ".else", ".endif", ".func"}  # the circuit is not the same without them
 
 
 class NetlistError(SimulationError):
@@ -51,6 +52,7 @@ class NetlistError(SimulationError):
 class Netlist:
     circuit: Circuit
     notes: list[str]
+    with_params: Callable[[dict[str, float]], Circuit]  # the circuit with other values for these parameters, for .step
 
 
 @dataclass(frozen=True)
@@ -92,10 +94,12 @@ class Instance:
     caller: Instance | None = None
     home: Instance | None = None  # the instance that the definition stands in
     values: dict[str, float] = field(default_factory=dict)
+    looked_up: set[str] = field(default_factory=set)
     pending: set[str] = field(default_factory=set)
 
     def param(self, name: str) -> float:
         """Looked up here, then in the callers, as ngspice does."""
+        self.looked_up.add(name)
         if name in self.values:
             return self.values[name]
         if name not in self.definition.params:
@@ -297,8 +301,8 @@ _WAVE_KEYS = {
 _WAVE_NEEDS = {"vsin": 2, "vpulse": 2, "exp": 2, "sffm": 5}
 _NOT_SUPPORTED = {
     "a": "XSPICE code models", "b": "behavioral sources", "n": "Verilog-A devices", "o": "lossy transmission lines",
-    "p": "coupled transmission lines", "s": "voltage-controlled switches", "u": "RC lines and digital parts",
-    "w": "current-controlled switches", "y": "lossy transmission lines", "z": "MESFETs and IGBTs",
+    "p": "coupled transmission lines", "u": "RC lines and digital parts",
+    "y": "lossy transmission lines", "z": "MESFETs and IGBTs",
 }
 
 
@@ -343,8 +347,8 @@ class _Words:
 
 
 class _Reader:
-    def __init__(self, top: Definition):
-        self.top = Instance(top)
+    def __init__(self, top: Definition, params: dict[str, float]):
+        self.top = Instance(top, values=dict(params))
         self.elements: list[Element] = []
         self.refs: set[str] = set()  # in lower case
         self.nets: dict[str, str] = {GROUND: GROUND, "gnd": GROUND}
@@ -705,6 +709,28 @@ class _Reader:
         size = {name: w.take(key) for key, name in keys.items()}
         self.add(w, at, "mosfet_with_body", nodes, kind=kind, **props, **size)
 
+    # -- switches ----------------------------------------------------------------------------
+    def _switch(self, w: _Words, at: Instance, kinds: tuple[str, str]) -> dict[str, str]:
+        name, start = w.plain.pop(0), "off"
+        if w.plain and w.plain[0].lower() in ("on", "off"):
+            start = w.plain.pop(0).lower()
+        found = self._find_model(name, at)
+        if not found:
+            raise w.card.error(f"{w.name}: there is no model called '{name}'. Add a line such as: .model {name} "
+                               f"{kinds[0]}({'VT=1 VH=0.1' if kinds[0] == 'SW' else 'IT=1m IH=0.1m'} RON=1 ROFF=1Meg)")
+        if found[1] not in kinds:
+            raise w.card.error(f"{w.name}: {name} is a {found[1]} model, but this part needs {' or '.join(kinds)}.")
+        return {"model": found[0], "kind": found[1], "start": start}
+
+    def part_s(self, w: _Words, at: Instance) -> None:
+        nodes = w.nodes(4, "a model")
+        self.add(w, at, "switch_with_model", nodes, **self._switch(w, at, ("SW", "VSWITCH")))
+
+    def part_w(self, w: _Words, at: Instance) -> None:
+        nodes, source = w.nodes(2), w.nodes(1, "a model")
+        element = self.add(w, at, "switch_with_model", nodes, **self._switch(w, at, ("CSW", "ISWITCH")))
+        self.currents.append((element, [at.prefix + source[0]], w.card))
+
     # -- afterwards --------------------------------------------------------------------------
     def connect_currents(self) -> None:
         """F and H sources name a voltage source, which may come later in the file."""
@@ -769,7 +795,7 @@ def _analyses(dots: list[Card], script: list[Card], reader: _Reader) -> tuple[li
         notes.append("The .control section was not used.")
     for card in dots:
         word = card.word
-        if word in SWITCHES:
+        if word in CHOICES:
             raise card.error(f"{word} is not supported yet.")
         text = reader.expand(card, reader.top)
         if word in ANALYSES:
@@ -777,6 +803,8 @@ def _analyses(dots: list[Card], script: list[Card], reader: _Reader) -> tuple[li
             lines.append(" ".join([".ac" if word == ".sp" else word, *words[1:]]))
             if word == ".sp":
                 lines[-1] = " ".join(lines[-1].split()[:5])
+        elif word == ".step":
+            lines.append(text)
         elif word == ".global":
             pass  # already seen
         elif word in (".temp", ".options", ".option", ".opt"):
@@ -812,7 +840,27 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
     title = lines[0].strip()
     cards = _Files().follow(_cards(lines[1:], 2), folder or Path())
     top, dots, script = _define(cards)
-    reader = _Reader(top)
+    # .step param lines come first: the parts need a value for the parameter, whether .param gives one or not
+    first: dict[str, float] = {}
+    for card in dots:
+        if card.word == ".step" and "param" in card.text.lower().split()[1:3]:
+            try:
+                step = parse_step(_Reader(top, first).expand(card, Instance(top, values=dict(first))))
+            except NetlistError:
+                raise
+            except SimulationError as exc:
+                raise card.error(str(exc)) from exc
+            first[step.target.lower()] = step.values[0]
+    circuit, notes = _expand(title, top, dots, script, first)
+
+    def with_params(params: dict[str, float]) -> Circuit:
+        return _expand(title, top, dots, script, {k.lower(): v for k, v in params.items()})[0]
+
+    return Netlist(circuit, notes, with_params)
+
+
+def _expand(title: str, top: Definition, dots: list[Card], script: list[Card], params: dict[str, float]) -> tuple[Circuit, list[str]]:
+    reader = _Reader(top, params)
     for card in dots:
         if card.word == ".global":
             reader.shared.update(w.lower() for w in card.text.split()[1:])
@@ -830,9 +878,9 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
     nets = {net for e in reader.elements for _n, _name, net in e.pins}
     if GROUND not in nets:
         raise NetlistError("The netlist has no node 0, which is ground.")
-    if not directives:
+    if all(d.lower().startswith(".step") for d in directives):
         raise NetlistError("The netlist does not say what to run. Add a line such as .ac dec 20 10 1Meg for a frequency "
-                           "response, or .tran 1u 10m for waveforms.")
+                           "response, .tran 1u 10m for waveforms, or .dc V1 0 5 0.1 for a sweep.")
     if reader.start_volts:
         if tran and tran[-1].lower() == "uic":
             reader.start_from(reader.start_volts)
@@ -850,4 +898,7 @@ def read_netlist(text: str, folder: Path | None = None) -> Netlist:
                      "approximate model was used.")
     title = title.lstrip("*").strip() or "Netlist"
     circuit = Circuit(title, reader.elements, {n: Net(n) for n in nets}, "\n".join([*directives, *reader.models.values()]))
-    return Netlist(circuit, notes)
+    unused = sorted(params.keys() - reader.top.looked_up)
+    if unused:
+        raise NetlistError(f"The .step line changes the parameter {unused[0]}, but nothing in the netlist uses it.")
+    return circuit, notes

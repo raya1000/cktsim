@@ -187,3 +187,62 @@ def test_restored_work_keeps_its_port_numbers(empty, lib):
     place_component(saved, lib, "rfport", 0, 0).props["num"] = "4"
     empty.doc.edit("Restore", lambda s: s.__dict__.update(saved.__dict__))  # as schemcap does it
     assert port_numbers(empty) == {"P1": "4"}
+
+
+def test_dc_sweep_tab(window):
+    window.directives.text.setPlainText(".dc V1 -1 1 0.5")
+    assert window.simulate(), window.results.message.text()
+    sweep = window.results.dc
+    assert window.results.tabs.currentWidget() is sweep and sweep.shown() == ["IN", "OUT"]
+    np.testing.assert_allclose(sweep.curves["OUT"], [-1, -0.5, 0, 0.5, 1], atol=1e-9)
+    for i in range(sweep.traces.count()):  # only a current: the plot of voltages goes, the range stays right
+        item = sweep.traces.item(i)
+        item.setCheckState(Qt.Checked if item.text() == "I(V1)" else Qt.Unchecked)
+    assert sweep.left.isHidden()
+    low, high = sweep.right.getViewBox().childrenBounds()[0]
+    assert (low, high) == pytest.approx((-1, 1), abs=0.05) and sweep.right.getViewBox().linkedView(0) is None
+    sweep.traces.item(0).setCheckState(Qt.Checked)
+    assert not sweep.left.isHidden() and sweep.right.getViewBox().linkedView(0) is sweep.left.getViewBox()
+
+
+def test_stepped_curves_share_a_line_in_the_list(window):
+    window.directives.text.setPlainText(".ac dec 5 1 1Meg\n.op\n.step R1 list 1k 2k")
+    assert window.simulate(), window.results.message.text()
+    ac = window.results.ac
+    names = [ac.traces.item(i).text() for i in range(ac.traces.count())]
+    assert "OUT" in names and not any("@" in name for name in names)
+    assert set(ac.curves) >= {"OUT @ R1=1k", "OUT @ R1=2k"}
+    assert ac.left.getPlotItem().legend.isVisible()
+    headings = [window.results.op.horizontalHeaderItem(i).text() for i in range(window.results.op.columnCount())]
+    assert headings[-2:] == ["R1=1k", "R1=2k"]
+    window.directives.text.setPlainText(".ac dec 5 1 1Meg")
+    assert window.simulate() and not ac.left.getPlotItem().legend.isVisible()
+    assert "OUT" in ac.shown()
+
+
+def test_a_touchstone_file_for_each_step(qtbot, lib, tmp_path, monkeypatch):
+    win = SimulatorWindow(lib, "examples/lowpass_s_parameters.schx", offer_recovery=False)
+    qtbot.addWidget(win)
+    win._confirm_discard = lambda: True
+    part = next(c for c in win.doc.schematic.components.values() if c.refdes.startswith("C"))
+    win.directives.text.appendPlainText(f".step {part.refdes} list 10p 20p")
+    assert win.simulate(), win.results.message.text()
+    monkeypatch.setattr("cktsim.ui.results.QFileDialog.getSaveFileName", lambda *a: (str(tmp_path / "f.s2p"), ""))
+    win.results.save_button.click()
+    files = sorted(tmp_path.glob("*.s2p"))
+    assert len(files) == 2
+    for path, (_label, result) in zip(files, win.results.results.runs, strict=True):
+        data = np.loadtxt(path, comments=["!", "#"])
+        np.testing.assert_allclose(data[:, 3] + 1j * data[:, 4], result.s.values[:, 1, 0], rtol=1e-8)
+
+
+def test_drawn_switch_example(qtbot, lib):
+    win = SimulatorWindow(lib, "examples/switch_hysteresis.schx", offer_recovery=False)
+    qtbot.addWidget(win)
+    win._confirm_discard = lambda: True
+    assert "switch_v" in win.library and "switch_i" in win.library
+    assert win.simulate(), win.results.message.text()
+    tran = win.results.tran
+    assert tran.shown() == ["OUT"]
+    closes = tran.x[np.flatnonzero(tran.curves["OUT @ R1=1k"] < 2.5)[0]]
+    assert closes == pytest.approx(np.arcsin(0.5) / (2e3 * np.pi), abs=2e-6)  # at 0.5 V + 0.5 V of 2 V

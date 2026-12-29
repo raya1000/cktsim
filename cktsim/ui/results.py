@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -28,14 +29,21 @@ from PySide6.QtWidgets import (
 from schemcap.core.values import format_value
 from scipy.interpolate import CubicSpline
 
-from ..core.analysis import OperatingPoint, Results, SParameters, TranResult
+from ..core.analysis import DCResult, OperatingPoint, Results, SParameters, TranResult
 from ..core.errors import SimulationError
 from ..core.markers import MarkerError, marker_position
+from ..core.sweeps import SEPARATOR
 from ..core.touchstone import touchstone
 from .markers import MARKER_COLORS, HoverPlot, MarkerBar, Overlay
 
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
 FLOOR = 1e-15  # -300 dB: keeps a zero on the plot
+MAX_LEGEND = 16  # lines; beyond that it would cover the plot, and the cursor names them
+
+
+def base(name: str) -> str:
+    """The curve's name without the step it belongs to: OUT for "OUT @ R1=1k"."""
+    return name.split(SEPARATOR)[0]
 
 
 class Line(NamedTuple):
@@ -48,12 +56,16 @@ class Line(NamedTuple):
 
 
 class CurvePlots(QWidget):
-    """Two plots that share a horizontal axis, with a list of curves to tick, markers and a cursor."""
+    """Two plots that share a horizontal axis, with a list of curves to tick, markers and a cursor.
+
+    The curves of a stepped run share one line in the list, and a legend tells them apart.
+    """
 
     def __init__(self, x_label: str, left_label: str, right_label: str, x_name: str, x_unit: str, markers: MarkerBar, parent=None):
         super().__init__(parent)
         self.x = np.array([])
         self.log = False
+        self.stepped = False
         self.x_name, self.x_unit = x_name, x_unit
         self.curves: dict[str, np.ndarray] = {}
         self.lines: dict[str, list[Line]] = {}  # those of the ticked curves
@@ -74,6 +86,7 @@ class CurvePlots(QWidget):
             plot.setLabel("left", label)
             plot.setLabel("bottom", x_label)
             plot.showGrid(x=True, y=True, alpha=0.3)
+            plot.addLegend(offset=(-10, 10), brush=pg.mkBrush(255, 255, 255, 200), labelTextColor="#000000").hide()
             self._overlays[plot] = Overlay(plot, self._move_marker)
             plot.scene().sigMouseMoved.connect(partial(self._mouse_moved, plot))
             plot.scene().sigMouseClicked.connect(partial(self._clicked, plot))
@@ -105,9 +118,11 @@ class CurvePlots(QWidget):
         self.x, self.curves = x, curves
         self.traces.blockSignals(True)
         self.traces.clear()
-        for i, name in enumerate(curves):
+        self.stepped = any(SEPARATOR in name for name in curves)
+        for i, name in enumerate(dict.fromkeys(map(base, curves))):
             item = QListWidgetItem(name)
-            item.setForeground(pg.mkColor(COLORS[i % len(COLORS)]))
+            if not self.stepped:
+                item.setForeground(pg.mkColor(COLORS[i % len(COLORS)]))
             on = name in chosen if name in had else name in first_shown
             item.setCheckState(Qt.Checked if on else Qt.Unchecked)
             self.traces.addItem(item)
@@ -118,11 +133,16 @@ class CurvePlots(QWidget):
         self.left.clear()
         self.right.clear()
         shown = set(self.shown())
-        self.colors = {name: COLORS[i % len(COLORS)] for i, name in enumerate(self.curves)}
-        self.lines = {name: self._lines(name) for name in self.curves if name in shown}
+        self.lines = {name: self._lines(name) for name in self.curves if base(name) in shown}
+        self.colors = {name: COLORS[i % len(COLORS)] for i, name in enumerate(self.lines if self.stepped else self.curves)}
+        if self.stepped and len(self.lines) > len(COLORS):
+            self.colors = {name: pg.intColor(i, hues=len(self.lines), maxHue=300, maxValue=190).name() for i, name in enumerate(self.lines)}
+        legend = self.stepped and len(self.lines) <= MAX_LEGEND
+        for plot in (self.left, self.right):
+            plot.getPlotItem().legend.setVisible(legend and any(line.plot is plot for lines in self.lines.values() for line in lines))
         for name, lines in self.lines.items():
             for line in lines:
-                line.plot.plot(self.x, line.y, pen=pg.mkPen(self.colors[name], width=2))
+                line.plot.plot(self.x, line.y, pen=pg.mkPen(self.colors[name], width=2), name=line.heading if legend else None)
         self._pos = np.log10(self.x) if self.log else self.x  # as pyqtgraph places it
         if self.curves:
             self.markers.set_curves(list(self.lines))
@@ -254,17 +274,23 @@ class SParameterPlots(ResponsePlots):
         super().__init__("dB", "S21", parent)
         self.reflections: dict[str, tuple[int, float]] = {}  # curve -> its port and that port's impedance
 
-    def show_s(self, s: SParameters) -> None:
-        dot = "," if max(s.ports) > 9 else ""
-        self.reflections = {f"S{p}{dot}{p}": (p, z0) for p, z0 in zip(s.ports, s.z0, strict=True)}
-        curves = {f"S{a}{dot}{b}": s.values[:, i, j] for j, b in enumerate(s.ports) for i, a in enumerate(s.ports)}
-        self.show_curves(s.freqs, curves, {f"S{a}{dot}{s.ports[0]}" for a in s.ports})
+    def show_s(self, runs: list[tuple[str, SParameters]]) -> None:
+        """``runs`` has the step's name, or nothing, and its S-parameters."""
+        first = runs[0][1]
+        dot = "," if max(first.ports) > 9 else ""
+        suffixes = [SEPARATOR + label if label else "" for label, _s in runs]
+        self.reflections = {f"S{p}{dot}{p}{suffix}": (p, z0) for suffix, (_label, s) in zip(suffixes, runs, strict=True)
+                            for p, z0 in zip(s.ports, s.z0, strict=True)}
+        curves = {f"S{a}{dot}{b}{suffix}": s.values[:, i, j] for j, b in enumerate(first.ports) for i, a in enumerate(first.ports)
+                  for suffix, (_label, s) in zip(suffixes, runs, strict=True)}
+        self.show_curves(first.freqs, curves, {f"S{a}{dot}{first.ports[0]}" for a in first.ports})
 
     def _derived(self, name, at):
         magnitude, phase = self.lines[name]
         if name not in self.reflections:
             return [(f"Delay {name}", self._delay(phase.y, at))]
         port, z0 = self.reflections[name]
+        port = f"{port}{name[len(base(name)):]}"  # with the step, if there is one
         size = 10 ** (self._value(magnitude, at) / 20)
         gamma = size * np.exp(1j * np.radians(self._value(phase, at)))
         vswr = f"{(1 + size) / (1 - size):.4g}" if size < 1 - 1e-9 else "∞"
@@ -298,24 +324,54 @@ class WaveformPlots(CurvePlots):
 
     def show_waveforms(self, tran: TranResult, first_shown: set[str]) -> None:
         amps = {name if "(" in name else f"I({name})": i for name, i in tran.currents.items()}
-        self.currents = set(amps)
-        self.show_curves(tran.times, {**tran.voltages, **amps}, first_shown)
+        self._show(tran.times, tran.voltages, amps, first_shown)
+
+    def _show(self, x: np.ndarray, volts: dict[str, np.ndarray], amps: dict[str, np.ndarray], first_shown: set[str]) -> None:
+        self.currents = set(map(base, amps))
+        self.show_curves(x, {**volts, **amps}, first_shown)
 
     def _draw(self, *_args) -> None:
         super()._draw()
         shown = set(self.shown())
         self.right.setVisible(bool(shown & self.currents))  # an empty plot would only take up room
-        self.left.setVisible(bool(shown - self.currents) or not shown)
+        volts = bool(shown - self.currents) or not shown
+        self.left.setVisible(volts)
+        if volts == (self.right.getViewBox().linkedView(pg.ViewBox.XAxis) is None):
+            self.right.setXLink(self.left if volts else None)  # a hidden plot has no range to share
+            if not volts:
+                self.right.enableAutoRange()
 
     def _lines(self, name):
-        plot, unit = (self.right, "A") if name in self.currents else (self.left, "V")
+        plot, unit = (self.right, "A") if base(name) in self.currents else (self.left, "V")
         return [Line(plot, name, self.curves[name], lambda v: readable(v, unit))]
 
 
-def labelled(nets) -> set[str]:
-    """The nets the user named, or all of them when none has a name. Those inside subcircuits and ports are left out."""
+class SweepPlots(WaveformPlots):
+    """Voltages and currents against the source that .dc sweeps."""
+
+    def show_sweep(self, dc: DCResult, first_shown: set[str]) -> None:
+        self.x_name, self.x_unit = dc.source, dc.unit
+        for plot in (self.left, self.right):
+            plot.setLabel("bottom", dc.source, units=dc.unit)
+        self._show(dc.values, dc.voltages, dc.currents, first_shown)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        for box in self.markers.boxes.values():
+            box.setToolTip("A value of the swept source such as 2.5, or a level such as OUT=5.\n"
+                           "OUT=5:2 is the second place where the curve crosses it.\nEmpty the box to remove the marker.")
+
+
+def labelled(curves) -> set[str]:
+    """The nets the user named, or all of them when none has a name. Those inside subcircuits and ports are left out.
+
+    With steps there is a line for each of them, so then only the outputs are chosen, if any net is called that.
+    """
+    nets = set(map(base, curves))
     outer = {n for n in nets if ":" not in n and "#" not in n}
-    return {n for n in outer if not (n[0] == "N" and n[1:].isdigit())} or outer or set(nets)
+    named = {n for n in outer if not (n[0] == "N" and n[1:].isdigit())} or outer or nets
+    outputs = {n for n in named if n.lower().startswith("out")} if any(SEPARATOR in name for name in curves) else set()
+    return outputs or named
 
 
 def op_rows(op: OperatingPoint) -> list[tuple[str, str, float, str]]:
@@ -348,15 +404,13 @@ class ResultsPanel(QWidget):
         self.save_button = QPushButton("Save Touchstone File…")
         self.save_button.clicked.connect(self.save_touchstone)
         self.s.box.addWidget(self.save_button, 0, Qt.AlignLeft)
+        self.dc = SweepPlots()
         self.op = QTableWidget(0, 3)
-        self.op.setHorizontalHeaderLabels(["Item", "Quantity", "Value"])
         self.op.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.op.verticalHeader().hide()
-        self.op.setColumnWidth(0, 200)
         self.op.verticalHeader().setDefaultSectionSize(24)
-        self.op.setColumnWidth(2, 140)
         self.tabs = QTabWidget()
-        for widget, name in ((self.tran, "Transient"), (self.ac, "AC"), (self.s, "S-parameters"), (self.op, "Operating point")):
+        for widget, name in ((self.tran, "Transient"), (self.ac, "AC"), (self.dc, "DC sweep"), (self.s, "S-parameters"), (self.op, "Operating point")):
             self.tabs.addTab(widget, name)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
@@ -366,17 +420,21 @@ class ResultsPanel(QWidget):
 
     def _set_available(self) -> None:
         r = self.results
-        have = [r is not None and part is not None for part in ((r.tran, r.ac, r.s, r.op) if r else (None,) * 4)]
+        one = self._runs()[0][1] if r else None  # with steps, these two are in the runs only
+        have = [part is not None for part in ((r.tran, r.ac, r.dc, one.s, one.op) if r else (None,) * 5)]
         for i, on in enumerate(have):
             self.tabs.setTabVisible(i, on)
         if any(have) and not have[self.tabs.currentIndex()]:
             self.tabs.setCurrentIndex(have.index(True))
 
+    def _runs(self) -> list[tuple[str, Results]]:
+        return self.results.runs or [("", self.results)]
+
     def show_error(self, text: str) -> None:
         """Clear everything, so old results are never read as the answer for a changed circuit."""
         self.results = None
         self.message.setText(text)
-        for plots in (self.tran, self.ac, self.s):
+        for plots in (self.tran, self.ac, self.dc, self.s):
             plots.clear()
         self.op.setRowCount(0)
         self._set_available()
@@ -390,33 +448,58 @@ class ResultsPanel(QWidget):
         if results.ac:
             self.ac.show_curves(results.ac.freqs, results.ac.voltages, labelled(results.ac.voltages))
             done.append(f"AC analysis: {len(results.ac.freqs)} frequencies")
-        if results.s:
-            self.s.show_s(results.s)
-            done.append("S-parameters: " + ("1 port" if len(results.s.ports) == 1 else f"{len(results.s.ports)} ports"))
-        rows = op_rows(results.op) if results.op else []
-        self.op.setRowCount(len(rows))
-        for i, (item, quantity, value, unit) in enumerate(rows):
-            for j, text in enumerate((item, quantity, readable(value, unit))):
-                cell = QTableWidgetItem(text)
-                if j == 2:
-                    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                self.op.setItem(i, j, cell)
-        if results.op:
+        if results.dc:
+            self.dc.show_sweep(results.dc, labelled(results.dc.voltages))
+            done.append(f"DC sweep: {len(results.dc.values)} values of {results.dc.source}")
+        runs = self._runs()
+        ports = [(label, r.s) for label, r in runs if r.s]
+        if ports:
+            self.s.show_s(ports)
+            count = len(ports[0][1].ports)
+            done.append("S-parameters: " + ("1 port" if count == 1 else f"{count} ports"))
+        points = [(label, op_rows(r.op)) for label, r in runs if r.op]
+        self._show_points(points)
+        if points:
             done.append("Operating point found")
+        if results.runs:
+            done.append(f"Steps: {len(runs)} runs")
         self.message.setText("\n".join([". ".join(done) + ".", *results.notes]))
         self._set_available()
 
+    def _show_points(self, points: list[tuple[str, list[tuple[str, str, float, str]]]]) -> None:
+        """A row for each voltage and current, and with .step a column for each run."""
+        rows = points[0][1] if points else []
+        self.op.setColumnCount(2 + max(1, len(points)))
+        self.op.setHorizontalHeaderLabels(["Item", "Quantity", *([label or "Value" for label, _rows in points] or ["Value"])])
+        self.op.setRowCount(len(rows))
+        for i, (item, quantity, _value, _unit) in enumerate(rows):
+            for j, text in enumerate((item, quantity, *(readable(*table[i][2:]) for _label, table in points))):
+                cell = QTableWidgetItem(text)
+                if j > 1:
+                    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.op.setItem(i, j, cell)
+        self.op.setColumnWidth(0, 200)
+        for j in range(2, self.op.columnCount()):
+            self.op.setColumnWidth(j, 140)
+
     def save_touchstone(self) -> None:
-        if not self.results or not self.results.s:
+        """One file, or with .step one for each run, with the step in its name."""
+        runs = [(label, r.s) for label, r in self._runs() if r.s] if self.results else []
+        if not runs:
             return
-        suffix = f".s{len(self.results.s.ports)}p"
+        suffix = f".s{len(runs[0][1].ports)}p"
         path, _ = QFileDialog.getSaveFileName(self, "Save Touchstone File", (self.title or "circuit") + suffix,
                                               f"Touchstone (*{suffix});;All files (*)")
         if not path:
             return
         try:
-            Path(path).write_text(touchstone(self.results.s, self.title), encoding="utf-8")
+            for label, s in runs:
+                file = Path(path)
+                if label:
+                    file = file.with_name(f"{file.stem}_{re.sub(r'[^A-Za-z0-9.=+-]+', '_', label)}{file.suffix or suffix}")
+                file.write_text(touchstone(s, f"{self.title} {label}".strip()), encoding="utf-8")
         except (SimulationError, OSError) as exc:
             self.message.setText(f"Could not save the Touchstone file. {exc}")
         else:
-            self.message.setText(f"Saved {path}")
+            self.message.setText(f"Saved {path}" if len(runs) == 1 else
+                                 f"Saved {len(runs)} files next to {path}, each with its step in the name.")

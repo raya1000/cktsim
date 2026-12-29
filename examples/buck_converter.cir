@@ -1,0 +1,18 @@
+Buck converter with a voltage-controlled switch, for three loads
+* The gate is on for 4 us of every 10 us, so the output settles near 0.4 x 12 V.
+.param rload=5
+
+Vin  in   0    12
+Vg   gate 0    PULSE(0 5 0 50n 50n 3.95u 10u)
+S1   in   sw   gate 0  power_switch
+D1   0    sw   catch
+L1   sw   out  47u
+C1   out  0    10u
+RL   out  0    {rload}
+
+.model power_switch SW(VT=2.5 VH=0.5 RON=50m ROFF=10Meg)
+.model catch D(IS=1u N=1.05 RS=20m CJO=100p)
+
+.step param rload list 2 5 20
+.tran 100n 250u
+.end

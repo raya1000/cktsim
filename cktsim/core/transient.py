@@ -20,14 +20,16 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import LinAlgError, LinAlgWarning, lu_factor, lu_solve
 
-from .dc import operating_point
-from .errors import SimulationError
+from .dc import operating_point, settle, switches
+from .errors import Cancelled, SimulationError
 from .mna import GROUND, System
 
 RELATIVE = 1e-4  # allowed error per step, relative to the charge or its rate of change
 CURRENT, VOLTAGE = 1e-10, 1e-6  # rates of change that do not matter: node rows (A), branch rows (V)
 CHARGE = 1e-15
 ITERATIONS = 40
+SWITCHING = 1e-5  # how closely the moment a switch changes is found, relative to the longest step
+MAX_FLIPS = 200  # of one switch within a longest step
 FAINT = 3e-3  # corners this small, compared with the sharpest one, get no time point of their own
 POINTS_PER_RUN, POINTS_PER_PERIOD = 200, 50
 MAX_STEPS = 2_000_000
@@ -39,10 +41,6 @@ class TranSpan:
     start: float = 0.0  # results before this are not kept
     max_step: float = math.inf
     use_initial: bool = False  # "uic": start from the parts' initial values, not from the operating point
-
-
-class Cancelled(Exception):
-    pass
 
 
 class _NoSolution(Exception):
@@ -201,7 +199,8 @@ def _start(system: System, st: _Stepper, span: TranSpan, tiny: float):
     charges = [dev.stored(u)[0] for dev, u in zip(system.devices, controls, strict=True)]
     # a vanishingly short step finds the voltages and currents that go with these charges
     try:
-        x, controls, charges = st.solve(1 / tiny, st.sources(0.0) + q / tiny, coils, controls, charges)
+        x, controls, charges = settle(system, lambda: st.solve(1 / tiny, st.sources(0.0) + q / tiny, coils, controls, charges),
+                                      may_be_unstable=True)
     except _NoSolution as exc:
         raise SimulationError("Could not start from the initial values. Check for capacitors in parallel with a "
                               "voltage source, or with each other, that have different initial voltages.") from exc
@@ -249,6 +248,8 @@ def run(system: System, span: TranSpan, progress: Callable[[float], bool] | None
     echoes: list[float] = []
     pending: int | None = 0  # a corner whose echoes are still to be worked out
     t, h, order = 0.0, 1e-3 * longest, 1
+    changing = switches(system)
+    flips: list[tuple[float, str]] = []
 
     def next_corner() -> float:
         ahead = [wave.next_break(t) for _r, _f, wave in system.waves] + [e for e in echoes if e > t + shortest]
@@ -277,6 +278,13 @@ def run(system: System, span: TranSpan, progress: Callable[[float], bool] | None
                                       "very short time step. Look for switching with no capacitance or resistance "
                                       "to slow it down.") from None
             continue
+        flipped = [(i, dev) for i, dev in changing if dev.wants_change(new_controls[i])]
+        if flipped and h > SWITCHING * longest:
+            # try again with a step that ends just after the first switch reaches its threshold
+            moves = [(dev.threshold() - controls[i][1], new_controls[i][1] - controls[i][1]) for i, dev in flipped]
+            reached = min(needed / made if made else 0.0 for needed, made in moves)
+            h = max(min(h * max(reached, 0.0) + SWITCHING * longest / 2, h * 0.9), shortest)
+            continue
         new_q = st.charge(new_x, new_charges)
         new_rate = scale * (new_q - q) - (rate if order == 2 else 0)
         factor = _step_factor(system, h, order, since, qs, new_q, new_rate)
@@ -292,7 +300,13 @@ def run(system: System, span: TranSpan, progress: Callable[[float], bool] | None
         elif pending == 0:  # a source may start with a slope
             echoes += [delay for delay, _r, _m in st.lines.groups]
         pending = None
-        if t == corner:
+        for _i, dev in flipped:
+            dev.flip()
+            flips = [f for f in flips if f[0] > t - longest] + [(t, dev.refdes)]
+            if len(flips) > MAX_FLIPS * len(changing):
+                raise SimulationError(f"{dev.refdes} switches on and off without end at {t:.4g} s. Give it hysteresis, or "
+                                      "add capacitance where its control comes from.")
+        if t == corner or flipped:
             pending = len(times) - 1
             corners.add(pending)
             corner = next_corner()

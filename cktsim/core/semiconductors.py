@@ -1,4 +1,4 @@
-"""Diodes, bipolar transistors, MOSFETs and JFETs: the standard SPICE equations at 27 C.
+"""Diodes, bipolar transistors, MOSFETs, JFETs and controlled switches: the standard SPICE equations at 27 C.
 
 A device is described by its control voltages ``u`` (such as Vbe and Vbc) and
 by functions of ``u`` that give the current into, and the charge on, each of
@@ -466,3 +466,84 @@ class Jfet(Device):
     def bias(self, u):
         i_d = self.currents([complex(v) for v in u])[0]
         return {"ID": complex(i_d).real, "VGS": self.sign * u[0], "VDS": self.sign * (u[0] - u[1])}
+
+
+@dataclass
+class SwitchLaw:
+    """How a switch's resistance follows its control, in volts or amperes.
+
+    With ``smooth`` it slides from ``off`` at ``open_at`` to ``on`` at ``closed_at``. Otherwise it jumps:
+    it closes when the control goes past ``closed_at``, and opens when it falls below ``open_at``.
+    """
+
+    on: float
+    off: float
+    closed_at: float
+    open_at: float
+    smooth: bool = False
+
+    @classmethod
+    def from_model(cls, model: Model) -> SwitchLaw:
+        g = model.get
+        if model.kind in ("VSWITCH", "ISWITCH"):  # PSpice's
+            closed_at = g("VON", 1.0 if model.kind == "VSWITCH" else 1e-3)
+            return cls(g("RON", 1.0), g("ROFF", 1e6), closed_at, g("VOFF"), smooth=True)
+        middle, half = g("VT"), g("VH")  # a negative VH asks for a smooth change, as in LTspice
+        return cls(g("RON", 1.0), g("ROFF", 1e12), middle + abs(half), middle - abs(half), smooth=half < 0)
+
+
+class Switch(Device):
+    """A resistance R(control) between two nodes. ``u`` = the current through it, and the control.
+
+    The current is an unknown of its own, whose equation is V(a) - V(b) - R I = 0; this device adds the last term.
+    A switch that jumps keeps its state while a solution is worked out. The analysis then calls
+    :meth:`wants_change`, and :meth:`flip` when the state does not fit the solution.
+    """
+
+    def __init__(self, refdes: str, law: SwitchLaw, s: System, a: int, b: int, control: tuple[int, ...], closed: bool):
+        if law.on < 0 or law.off <= 0:
+            raise SimulationError(f"{refdes}: the on resistance must not be negative, and the off resistance must be above zero.")
+        if law.smooth and (law.on == 0 or law.closed_at == law.open_at):
+            raise SimulationError(f"{refdes}: a switch that changes smoothly needs an on resistance above zero, and "
+                                  "different levels for on and off.")
+        self.refdes, self.law, self.closed = refdes, law, closed
+        branch = s.branch(refdes)
+        s.add_branch_kcl(branch, a, b)
+        self.nodes = [branch, *control]
+        self.control = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, -1.0]])[:, :1 + len(control)]
+
+    def start(self):
+        return np.zeros(2)
+
+    def _resistance(self, control):
+        law = self.law
+        if not law.smooth:
+            return law.on if self.closed else law.off
+        span = law.closed_at - law.open_at
+        x = (control - (law.closed_at + law.open_at) / 2) / span  # -1/2 is off, 1/2 is on
+        if abs(x.real) >= 0.5:
+            return law.on if x.real > 0 else law.off
+        return cmath.exp((math.log(law.on) + math.log(law.off)) / 2 + math.log(law.on / law.off) * (1.5 * x - 2 * x**3))
+
+    def currents(self, u):
+        return [-self._resistance(u[1]) * u[0]] + [0.0] * (len(self.nodes) - 1)
+
+    def charges(self, u):
+        return [0.0 * u[0]] * len(self.nodes)
+
+    def limit(self, new, old):
+        return new
+
+    def bias(self, u):
+        return {}  # its current is a branch current
+
+    def threshold(self) -> float:
+        return self.law.open_at if self.closed else self.law.closed_at
+
+    def wants_change(self, u: np.ndarray) -> bool:
+        if self.law.smooth:
+            return False
+        return u[1] < self.law.open_at if self.closed else u[1] > self.law.closed_at
+
+    def flip(self) -> None:
+        self.closed = not self.closed

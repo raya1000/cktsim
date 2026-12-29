@@ -27,7 +27,25 @@ Type one or more of these lines in the **Simulation** panel:
 | `.tran 1u 10m` | Waveforms from 0 to 10 ms. The first number does not set the time step, which is chosen for accuracy. |
 | `.tran 1u 10m 5m 2u` | The same, showing results from 5 ms on, with time steps no longer than 2 µs. |
 | `.tran 1u 10m uic` | Starts from the initial values typed on capacitors and inductors instead of the DC operating point. |
+| `.dc V1 0 5 0.1` | Sweeps the DC value of source V1 from 0 to 5 V in steps of 0.1 V. |
+| `.dc V1 0 5 0.1 I1 10u 50u 10u` | The same, with a curve for each value of a second source, such as the curves of a transistor. |
 | `.op` | DC operating point. Circuits with diodes or transistors show it with `.ac` as well. |
+
+### Repeat with different values
+
+A `.step` line repeats every analysis for each value of a part:
+
+| Line | What it does |
+| --- | --- |
+| `.step R1 1k 10k 1k` | R1 from 1k to 10k in steps of 1k. |
+| `.step R1 list 1k 3k 10k` | R1 at these values. |
+| `.step dec C1 1n 1u 3` | C1 from 1 nF to 1 µF, with three values per decade. `oct` also works. |
+| `.step V1 0 5 1` | The DC value of a source. |
+| `.step TL1.z0 list 50 75` | One setting of a part that has several. When the setting is missing, the message lists those you can use. |
+| `.step 2N3904(BF) list 100 300` | A model's parameter, for every part that uses the model. |
+| `.step param x list 1 2 5` | A `.param` value. Netlists only. |
+
+Two `.step` lines give every combination. At most 200 runs are possible.
 
 ### Which source settings are used
 
@@ -35,6 +53,7 @@ Type one or more of these lines in the **Simulation** panel:
 | --- | --- | --- | --- |
 | `.ac` | AC magnitude | Zero | AC magnitude, blank for zero |
 | `.op`, and the bias for `.ac` | Offset | First value | Value |
+| `.dc` | The swept value, or the same as `.op` when it is not swept | The same | The same |
 | `.tran` | Offset, amplitude, frequency, phase | The full waveform | Value |
 
 In `.tran`, an RF port acts as a resistor of its impedance.
@@ -52,11 +71,11 @@ When something cannot be read, the message names the line and the window selects
 
 | In the netlist | What is read |
 | --- | --- |
-| Parts | R, C, L, K, V, I, E, F, G, H, D, Q, J, M, T and X (subcircuits, also nested, with parameters) |
+| Parts | R, C, L, K, V, I, E, F, G, H, D, Q, J, M, T, S and W (switches), and X (subcircuits, also nested, with parameters) |
 | Sources | DC, AC with phase, SIN, PULSE, PWL, EXP and SFFM |
-| Analyses | `.ac`, `.tran` and `.op`, also when they stand in a `.control` section |
+| Analyses | `.ac`, `.dc`, `.tran` and `.op`, also when they stand in a `.control` section |
 | S-parameters | Voltage sources with `portnum 1 z0 50`, and an `.ac` or `.sp` line |
-| Other lines | `.model`, `.param` and `{expressions}`, `.subckt`, `.include`, `.lib`, `.global`, and `.ic` together with `uic` |
+| Other lines | `.step`, `.model`, `.param` and `{expressions}`, `.subckt`, `.include`, `.lib`, `.global`, and `.ic` together with `uic` |
 
 - The first line is always the title, as in SPICE. cktsim warns when it looks like a part.
 - The part R1 inside X2 is shown as `X2:R1`, and its node 5 as `X2:5`. Curves inside subcircuits start unticked.
@@ -64,7 +83,7 @@ When something cannot be read, the message names the line and the window selects
 - A model that the netlist does not define is taken from cktsim's approximate ones, if it is there, and the results say so.
 - SFFM is read as in SPICE3: offset, amplitude, carrier frequency, modulation index, signal frequency. Recent ngspice versions swap the two frequencies.
 - `4k7` is read as 4.7k, as in LTspice. ngspice reads it as 4k.
-- Not supported yet: `.dc` sweeps, `.step`, `.noise`, `.measure`, switches (S, W), behavioral sources (B, and E or G with a formula or table), and digital parts.
+- Not supported yet: `.noise`, `.measure`, temperature sweeps, behavioral sources (B, and E or G with a formula or table), and digital parts.
 
 **Export SPICE netlist** in the Netlist menu writes a schematic as a `.cir` file, which can be opened this way. Its RF ports are recognized and give S-parameters. The file does not hold port numbers, so P2 becomes port 2 even if you had typed a different number.
 
@@ -72,8 +91,11 @@ When something cannot be read, the message names the line and the window selects
 
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.
 - **AC:** magnitude in dB relative to 1 V, and phase.
+- **DC sweep:** voltages and currents against the swept source.
 - **S-parameters:** shown when the circuit has RF ports numbered 1, 2 and so on, with an `.ac` line. **Save Touchstone File** writes an `.sNp` file.
 - **Operating point:** every DC voltage, and each device's bias.
+
+With `.step`, one tick shows a curve for each value, and a legend tells them apart. The operating point has a column for each value. **Save Touchstone File** writes a file for each, with the value added to the name you type, and replaces files that have those names.
 
 ### Cursor and markers
 
@@ -103,6 +125,7 @@ Drag to pan a plot, use the wheel to zoom, and right-click for more, including e
 ## Special parts
 
 - **Coupled inductors:** place **Inductor coupling (K)** from Passives and name the inductors, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
+- **Controlled switches:** **Voltage-controlled switch** and **Current-controlled switch** are under Controlled sources. A switch closes when its control rises above threshold + hysteresis, and opens when it falls below threshold - hysteresis. Between the two it keeps its state. The switches under other headings are set by hand and do not move during a simulation.
 - **Diodes and transistors:** each names a model, such as `2N3904`. The built-in models are approximate. For design work, get the maker's SPICE model file and list it under **Model files** in the Simulation panel; its folder is taken from where the schematic is saved.
 
 - **Your own symbols:** a copy of a built-in part, made from the **Library** menu, simulates as that part. For another symbol, open the symbol editor's SPICE tab and type a part such as `resistor` under **Simulate as**. The pins must have the same numbers as that part's.
@@ -122,6 +145,7 @@ Drag to pan a plot, use the wheel to zoom, and right-click for more, including e
 | These nets have no path to ground | Connect them, or for an isolated transformer winding, ground one end or add a large resistor to ground. |
 | These nets have no DC path to ground | A net is reached only through capacitors. Add a large resistor to ground. |
 | Could not find a DC operating point | Check the supplies and the bias, and that op-amps have negative feedback. |
+| A switch that keeps opening and closing | It controls itself. Give it some hysteresis, or a capacitor at its control. |
 | The transient analysis got stuck | Add a small capacitance or resistance where something switches instantly. |
 
 ## License

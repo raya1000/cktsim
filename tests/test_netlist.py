@@ -254,7 +254,7 @@ def test_an_exported_schematic_reads_back_the_same(lib, name):
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.cir")), ids=lambda p: p.stem)
 def test_examples_run(path):
     netlist = read_netlist(read_text(path), path.parent)
-    assert simulate(netlist.circuit, path.parent) and not netlist.notes
+    assert simulate(netlist.circuit, path.parent, with_params=netlist.with_params) and not netlist.notes
 
 
 def test_exported_ports_give_the_schematics_s_parameters(lib):
@@ -323,7 +323,7 @@ def test_borrowed_models_and_other_notes():
     ("R1 1 0 1k\nR1 1 0 1k", 3, "more than once"),
     ("R1 1 0", 2, "no value"),
     ("R1 1 0 1k banana", 2, "banana"),
-    ("S1 1 0 2 0 sw", 2, "switches are not supported"),
+    ("S1 1 0 2 0 sw", 2, "no model called .sw."),
     ("B1 1 0 V=1", 2, "behavioral"),
     ("E1 1 0 VALUE={V(2)*2}", 2, "formula"),
     ("E1 1 0 POLY(1) 2 0 0 1 1", 2, "squares"),
@@ -338,7 +338,7 @@ def test_borrowed_models_and_other_notes():
     ("V1 1 0 PWL(0 0 0 1)", 2, "rising times"),
     (".include nowhere.lib", 2, "could not read"),
     ("+ 1k", 2, "continues"),
-    (".step param r 1 2 1", 2, "not supported"),
+    (".func f(x) {x}", 2, "not supported"),
     ("R1 1 2 1k", None, "no node 0"),
     ("", None, "no parts"),
 ])
