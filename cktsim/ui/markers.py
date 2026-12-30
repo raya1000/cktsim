@@ -8,15 +8,48 @@ from html import escape
 
 import pyqtgraph as pg
 from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QWidget,
+)
 
 MARKER_COLORS = {"M1": "#000000", "M2": "#d97000", "M3": "#8e44ad", "M4": "#00868b", "M5": "#c2185b", "M6": "#667a00"}
 
 
+ZOOM_KEYS = {Qt.Key_Right: ("x", True), Qt.Key_Left: ("x", False), Qt.Key_Up: ("y", True), Qt.Key_Down: ("y", False)}  # axis, in
+ZOOM_STEP, HELD_STEP = 1.25, 1.05  # for one press, and for each repeat while the key is held
+
+
 class HoverPlot(pg.PlotWidget):
-    """A plot that says when the mouse leaves it."""
+    """A plot that says when the mouse leaves it, and whose scales the arrow keys change."""
 
     mouseLeft = Signal()
+
+    def enterEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        """The arrow keys go to the plot under the mouse, as the wheel does, unless someone is typing."""
+        super().enterEvent(event)
+        if not isinstance(QApplication.focusWidget(), QLineEdit | QPlainTextEdit):
+            self.setFocus(Qt.MouseFocusReason)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        if event.key() not in ZOOM_KEYS or event.modifiers() & ~Qt.KeypadModifier:
+            super().keyPressEvent(event)
+            return
+        axis, closer = ZOOM_KEYS[event.key()]
+        step = HELD_STEP if event.isAutoRepeat() else ZOOM_STEP
+        view = self.getViewBox()
+        mouse = self.mapToScene(self.mapFromGlobal(QCursor.pos()))
+        center = view.mapSceneToView(mouse) if view.sceneBoundingRect().contains(mouse) else None  # none: the middle
+        scale = 1 / step if closer else step
+        view.scaleBy(center=center, **dict.fromkeys("xy" if view.state["aspectLocked"] else axis, scale))
+        event.accept()
 
     def leaveEvent(self, event) -> None:  # noqa: N802 (Qt name)
         super().leaveEvent(event)
