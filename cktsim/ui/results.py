@@ -38,6 +38,7 @@ from ..core.markers import MarkerError, marker_position
 from ..core.sweeps import SEPARATOR
 from ..core.touchstone import touchstone
 from .markers import MARKER_COLORS, HoverPlot, MarkerBar, Overlay
+from .response_table import Column, ResponseTable
 from .smith import SmithChart
 
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
@@ -284,20 +285,22 @@ class ResponsePlots(CurvePlots):
 class SParameterPlots(ResponsePlots):
     """S-parameters, whose markers also give the VSWR and input impedance at a port, and the delay between ports.
 
-    A Smith chart can take the place of the phase plot, or of both plots.
+    A Smith chart can take the place of the phase plot, or of both plots. A table can take the place of them all.
     """
 
     def __init__(self, parent=None):
         self.reflections: dict[str, tuple[int, float]] = {}  # curve -> its port and that port's impedance
         self.smith = SmithChart(self._move_marker)
+        self.numbers = ResponseTable()
         super().__init__("dB", "S21", parent)
         self._watch(self.smith)
         self.split.addWidget(self.smith)
+        self.split.addWidget(self.numbers)
         for i in range(self.split.count()):
             self.split.setStretchFactor(i, min(i, 1))  # the list keeps its width when the window grows
         self.display = QComboBox()
         self.displays = {"Magnitude and phase": (self.left, self.right), "Magnitude and Smith chart": (self.left, self.smith),
-                         "Smith chart": (self.smith,)}
+                         "Smith chart": (self.smith,), "Table": (self.numbers,)}
         self.display.addItems(list(self.displays))
         self.display.currentIndexChanged.connect(self._show_display)
         self.options = QHBoxLayout()
@@ -308,11 +311,12 @@ class SParameterPlots(ResponsePlots):
         self._show_display()
 
     def _show_display(self, *_args) -> None:
-        plots = self.displays[self.display.currentText()]
-        for plot in (self.left, self.right, self.smith):
-            plot.setVisible(plot in plots)
-        each = max(1, (self.split.width() - 140) // len(plots))
-        self.split.setSizes([140, each, each, each])  # a hidden plot takes no room
+        chosen = self.displays[self.display.currentText()]
+        views = (self.left, self.right, self.smith, self.numbers)
+        for view in views:
+            view.setVisible(view in chosen)
+        each = max(1, (self.split.width() - 140) // len(chosen))
+        self.split.setSizes([140] + [each] * len(views))  # a hidden view takes no room
 
     def show_s(self, runs: list[tuple[str, SParameters]]) -> None:
         """``runs`` has the step's name, or nothing, and its S-parameters."""
@@ -349,6 +353,8 @@ class SParameterPlots(ResponsePlots):
         names = self._reflected()
         traces = {name: smith.trace(self._pos, *(line.y for line in self.lines[name])) for name in names}
         self.smith.show_traces(traces, self.colors, [self.reflections[name][1] for name in names], self.stepped and len(names) <= MAX_LEGEND)
+        self.numbers.show_columns(self.x, [column for name, (size, phase) in self.lines.items() for column in (
+            Column(f"{name} ({self.unit})", size.y, ".3f"), Column(f"{phase.heading} (deg)", phase.y, ".2f"))])
 
     def _position(self, plot, pos):
         return self.smith.position(pos) if plot is self.smith else super()._position(plot, pos)
