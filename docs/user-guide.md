@@ -166,7 +166,21 @@ To place one exactly, type in a box and press Enter:
 - For S-parameters the table also gives the VSWR and input impedance (Zin) of a port when its reflection, such as S11, is ticked, and the group delay of the others, such as S21. The delay shows a dash where the phase changes too fast between points to tell.
 - Markers are not saved with the schematic.
 
+### Zoom and pan
+
 Drag to pan a plot, use the wheel to zoom, and right-click for more, including export.
+
+Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zooming.
+
+| Key | What it does |
+| --- | --- |
+| **→** and **←** | Zoom the horizontal axis in and out |
+| **↑** and **↓** | Zoom the vertical axis in and out |
+
+- The plot zooms around the mouse, or around its middle when the mouse is elsewhere.
+- After typing in a box, click the plot first. Until then the arrow keys move in the text.
+- A Smith chart keeps its shape, so each key zooms the whole chart.
+- To see the whole curves again, click the small **A** in the plot's lower left corner. It shows while the mouse is over the plot.
 
 ## Special parts
 
