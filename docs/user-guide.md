@@ -145,6 +145,16 @@ In the S-parameters tab, set **Display** to **Magnitude and Smith chart**, or to
 - **Markers** M1 to M6 are on the chart too. Double-click a curve to place one, and drag its tag to move it along the curve.
 - If a curve has corners, ask for more frequencies in the `.ac` line.
 
+### Table of S-parameters
+
+In the S-parameters tab, set **Display** to **Table** to read the numbers.
+
+- There is a row for each simulated frequency, and two columns for each ticked curve: the magnitude in dB and the phase in degrees. Tick or untick curves in the list to add or remove columns.
+- The frequencies and the headings stay in view while you scroll.
+- The phase is the same as in the phase plot: it runs on past ±180° instead of jumping.
+- With `.step`, each value has its own columns.
+- Markers still show their values below the table.
+
 ### Cursor and markers
 
 Move the mouse over a plot to read every ticked curve at that frequency or time. The values are on the lines drawn between the simulated points, so ask for more points per decade if you need them closer.
