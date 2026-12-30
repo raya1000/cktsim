@@ -18,7 +18,7 @@ The zip also has the user guide and eleven example schematics and four example n
 - Plots that zoom with the mouse wheel or the arrow keys
 - Node names on the schematic, the same as in the netlist and the results
 - SPICE netlists (`.cir`), opened and simulated without a schematic, with subcircuits, parameters and included files
-- S-parameters from RF ports, with a Smith chart and Touchstone export
+- S-parameters from RF ports, with a Smith chart, a table of values and Touchstone export
 - Resistors, capacitors, inductors, voltage- and current-controlled switches, coupled inductors, transformers, transmission lines, sources, ideal op-amps, diodes, bipolar transistors, MOSFETs and JFETs
 - Microstrip and stripline by their dimensions, single and coupled, with loss, and microstrip junctions: open end, gap, step, bends, tee, cross and radial stub
 - SPICE `.model` files for diodes and transistors
