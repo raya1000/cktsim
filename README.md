@@ -3,7 +3,9 @@
 Draw a circuit, press F9, and read the results in the same window. The editor
 is [schemcap](https://github.com/WB6TPU/schematic-capture), used as a library.
 
-![A half-wave rectifier and its waveforms](docs/rectifier.png)
+![A half-wave rectifier in the Schematic tab](docs/rectifier-schematic.png)
+
+![Its waveforms in the Results tab](docs/rectifier.png)
 
 ## Download
 
@@ -83,7 +85,7 @@ yet, and `.subckt` models work in netlists only. Everything runs at 27 °C.
 ```
 cktsim/core/   equations, parts and analyses (no Qt)
 cktsim/library/ symbols added to schemcap's, and default device models
-cktsim/ui/     schemcap's window plus the Results panel
+cktsim/ui/     schemcap's window plus the Results tab
 tools/         one-file builder and release packaging
 tests/         closed-form, ngspice and window tests
 ```
