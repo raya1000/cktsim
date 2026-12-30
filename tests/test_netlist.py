@@ -10,6 +10,8 @@ from schemcap.core.netlist import build_circuit
 from schemcap.core.writers import get_writer
 
 from cktsim.core.analysis import simulate
+from cktsim.core.blocks import with_subcircuits
+from cktsim.core.directives import collected
 from cktsim.core.errors import SimulationError
 from cktsim.core.expressions import ExpressionError, evaluate
 from cktsim.core.spice import NetlistError, read_netlist, read_text
@@ -240,9 +242,9 @@ def test_operating_point_uses_dc_or_the_value_at_time_zero(tmp_path):
                                   if p.stem not in ("microstrip_feed", "microstrip_filter", "stripline_coupler")])  # SPICE has no such parts
 def test_an_exported_schematic_reads_back_the_same(lib, name):
     sch, _ = fileio.load(EXAMPLES / f"{name}.schx", lib)
-    circuit = build_circuit(sch, lib)
+    circuit = build_circuit(collected(sch, lib), lib)
     drawn = simulate(circuit)
-    read = run(get_writer("spice").write(circuit))
+    read = run(get_writer("spice").write(with_subcircuits(circuit)))
     for a, b in ((drawn.ac, read.ac), (drawn.tran, read.tran)):
         assert (a is None) == (b is None)
         for net, volts in (a.voltages if a else {}).items():

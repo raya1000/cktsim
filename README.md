@@ -68,6 +68,10 @@ Netlists and model files keep the SPICE meaning, where `M` is milli.
 
 `.param Ra=1k` names a value, and `{Ra}` or `{2*Ra}` uses it as a part's value.
 
+**Blocks.** Draw a circuit, such as an attenuator, and choose **Library > New
+Block from Schematic** to make it a part that can be placed again and again.
+Try `examples/pi_attenuator.schx`.
+
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
 
@@ -101,7 +105,8 @@ with the notes from `docs/release-notes.md`. A draft is visible only to the
 repository's owners until someone publishes it.
 
 `cktsim/core/spice.py` turns a netlist into the same `Circuit` that a schematic
-gives, so both use the same equations.
+gives, so both use the same equations. `cktsim/core/blocks.py` puts a block's
+parts in its place before they are worked out.
 
 To add a part, write a stamp function in `cktsim/core/devices.py`.
 

@@ -16,6 +16,8 @@ from schemcap.ui.main_window import MainWindow
 from schemcap.ui.scene import PLACE
 
 from ..core.analysis import simulate
+from ..core.blocks import TYPE as BLOCK
+from ..core.blocks import expand, take_in_blocks, with_subcircuits
 from ..core.devices import PARTS
 from ..core.directives import SYMBOL as DIRECTIVE
 from ..core.directives import collected, line_of, placed, problem
@@ -26,6 +28,7 @@ from ..core.parameters import BRACES, Parameters
 from ..core.port_numbers import follow_references, match_number, references
 from ..core.spice_out import with_ideal_lines
 from ..library import add_symbols
+from .blocks import Blocks
 from .common import ABOUT, APP_NAME, Progress
 from .directives import Directives
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
@@ -73,6 +76,7 @@ class SimulatorWindow(MainWindow):
         self._number_rf_ports()
         self.placed_directives = Directives(self)
         self._allow_expressions()
+        self.blocks = Blocks(self)
         self._follow_pages()
 
     def show_schematic(self) -> None:
@@ -138,7 +142,10 @@ class SimulatorWindow(MainWindow):
 
     def open_path(self, path: str) -> bool:
         """A netlist chosen in the Open window gets its own window, and the schematic stays."""
-        return show_netlist(path) is not None if is_netlist(path) else super().open_path(path)
+        if is_netlist(path):
+            return show_netlist(path) is not None
+        take_in_blocks(path, self.library)
+        return super().open_path(path)
 
     def _number_rf_ports(self) -> None:
         """Make each RF port's number follow its reference, in every edit and in the outline shown while placing."""
@@ -207,10 +214,10 @@ class SimulatorWindow(MainWindow):
         self.doc.schematic = replace(drawn, directives=meg_directives(drawn.directives), components={
             i: replace(c, props=meg_props(c.props)) for i, c in drawn.components.items()})
         try:
-            if writer_id != "spice":
-                return super()._netlist_text(writer_id)
-            return get_writer(writer_id).write(with_ideal_lines(build_circuit(self.doc.schematic, self.library)))
-        except TemplateError as exc:
+            circuit = build_circuit(self.doc.schematic, self.library)
+            circuit = with_subcircuits(with_ideal_lines(circuit)) if writer_id == "spice" else expand(circuit)
+            return get_writer(writer_id).write(circuit)
+        except (TemplateError, SimulationError) as exc:
             QMessageBox.critical(self, APP_NAME, f"Netlist error: {exc}")
             return None
         finally:
@@ -218,7 +225,7 @@ class SimulatorWindow(MainWindow):
 
     def symbol_modes(self) -> tuple[SymbolMode, ...]:
         """What "Symbols for" offers: the parts this version can simulate, or every symbol."""
-        return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset([*PARTS, DIRECTIVE])), GENERAL
+        return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset([*PARTS, DIRECTIVE, BLOCK])), GENERAL
 
     def setWindowTitle(self, title: str) -> None:  # noqa: N802 (Qt name)
         super().setWindowTitle(title.replace(EDITOR_NAME, APP_NAME))

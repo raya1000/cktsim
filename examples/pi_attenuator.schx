@@ -1,0 +1,1073 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Two attenuators in a row",
+  "components": [
+    {
+      "id": "558ac40a7fc8",
+      "symbol": "10_db_pad",
+      "at": [
+        0,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "X1",
+      "props": {}
+    },
+    {
+      "id": "e0225e3430fc",
+      "symbol": "10_db_pad",
+      "at": [
+        200,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "X2",
+      "props": {}
+    },
+    {
+      "id": "5e52e5f96d73",
+      "symbol": "rfport",
+      "at": [
+        -160,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "420a4b8ddce8",
+      "symbol": "ground",
+      "at": [
+        -160,
+        100
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "9d61807a916c",
+      "symbol": "rfport",
+      "at": [
+        360,
+        60
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "e1f731a900d2",
+      "symbol": "ground",
+      "at": [
+        360,
+        100
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "827ba0af21b2",
+      "symbol": "netlabel",
+      "at": [
+        140,
+        10
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "net": "MID"
+      }
+    },
+    {
+      "id": "2ac8c85da45b",
+      "symbol": "directive",
+      "at": [
+        0,
+        150
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "value": ".ac dec 10 1Meg 1G"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "1c4b2af4d0cc",
+      "points": [
+        [
+          60,
+          10
+        ],
+        [
+          140,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "cb5400451283",
+      "points": [
+        [
+          -60,
+          10
+        ],
+        [
+          -160,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "afb63ecbc922",
+      "points": [
+        [
+          -160,
+          10
+        ],
+        [
+          -160,
+          20
+        ]
+      ]
+    },
+    {
+      "id": "b5ffb0654555",
+      "points": [
+        [
+          260,
+          10
+        ],
+        [
+          360,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "6484474ea7e9",
+      "points": [
+        [
+          360,
+          10
+        ],
+        [
+          360,
+          20
+        ]
+      ]
+    }
+  ],
+  "directives": "",
+  "modelFiles": [],
+  "symbols": {
+    "10_db_pad": {
+      "id": "10_db_pad",
+      "name": "10 dB pad",
+      "category": "Blocks",
+      "refPrefix": "X",
+      "labelAt": [
+        0,
+        -20
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -40,
+            -20
+          ],
+          "size": [
+            80,
+            40
+          ],
+          "fill": false
+        },
+        {
+          "type": "text",
+          "at": [
+            0,
+            -10
+          ],
+          "text": "10 dB pad",
+          "size": 9,
+          "anchor": "c"
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -60,
+              10
+            ],
+            [
+              -40,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "at": [
+            -35,
+            10
+          ],
+          "text": "IN",
+          "size": 7,
+          "anchor": "l"
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              60,
+              10
+            ],
+            [
+              40,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "at": [
+            35,
+            10
+          ],
+          "text": "OUT",
+          "size": 7,
+          "anchor": "r"
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "IN",
+          "at": [
+            -60,
+            10
+          ]
+        },
+        {
+          "number": 2,
+          "name": "OUT",
+          "at": [
+            60,
+            10
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {
+        "type": "block",
+        "spice": "{refdes} {n1} {n2} 10_db_pad",
+        "nets": [
+          "IN",
+          "OUT"
+        ],
+        "schematic": {
+          "format": "schemcap-schematic",
+          "version": 1,
+          "title": "10 dB pad",
+          "components": [
+            {
+              "id": "92367ab22155",
+              "symbol": "resistor",
+              "at": [
+                0,
+                0
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "R1",
+              "props": {
+                "value": "96.248"
+              }
+            },
+            {
+              "id": "4b1e163e048e",
+              "symbol": "resistor",
+              "at": [
+                200,
+                0
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "R2",
+              "props": {
+                "value": "96.248"
+              }
+            },
+            {
+              "id": "d534d423d177",
+              "symbol": "resistor",
+              "at": [
+                100,
+                -100
+              ],
+              "rotation": 90,
+              "mirror": false,
+              "refdes": "R3",
+              "props": {
+                "value": "71.151"
+              }
+            },
+            {
+              "id": "5eaa3958c987",
+              "symbol": "ground",
+              "at": [
+                0,
+                30
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "",
+              "props": {}
+            },
+            {
+              "id": "90eaae028d1f",
+              "symbol": "ground",
+              "at": [
+                200,
+                30
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "",
+              "props": {}
+            },
+            {
+              "id": "4ca225d8d1d9",
+              "symbol": "netlabel",
+              "at": [
+                -100,
+                -100
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "",
+              "props": {
+                "net": "IN"
+              }
+            },
+            {
+              "id": "10893e48e354",
+              "symbol": "netlabel",
+              "at": [
+                300,
+                -100
+              ],
+              "rotation": 0,
+              "mirror": false,
+              "refdes": "",
+              "props": {
+                "net": "OUT"
+              }
+            }
+          ],
+          "wires": [
+            {
+              "id": "64b76ed8a9e4",
+              "points": [
+                [
+                  200,
+                  -100
+                ],
+                [
+                  200,
+                  -30
+                ]
+              ]
+            },
+            {
+              "id": "2e8077ce43bb",
+              "points": [
+                [
+                  130,
+                  -100
+                ],
+                [
+                  200,
+                  -100
+                ]
+              ]
+            },
+            {
+              "id": "8d7b85f30876",
+              "points": [
+                [
+                  200,
+                  -100
+                ],
+                [
+                  300,
+                  -100
+                ]
+              ]
+            },
+            {
+              "id": "01643d7fddd4",
+              "points": [
+                [
+                  0,
+                  -30
+                ],
+                [
+                  0,
+                  -100
+                ]
+              ]
+            },
+            {
+              "id": "a3b3ba311eac",
+              "points": [
+                [
+                  0,
+                  -100
+                ],
+                [
+                  70,
+                  -100
+                ]
+              ]
+            },
+            {
+              "id": "0006bde68e6a",
+              "points": [
+                [
+                  0,
+                  -100
+                ],
+                [
+                  -100,
+                  -100
+                ]
+              ]
+            }
+          ],
+          "directives": "",
+          "modelFiles": [],
+          "symbols": {
+            "ground": {
+              "id": "ground",
+              "name": "Ground",
+              "category": "Other",
+              "refPrefix": "#GND",
+              "kind": "ground",
+              "labelAt": [
+                14,
+                -10
+              ],
+              "graphics": [
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      10
+                    ]
+                  ]
+                },
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      -12,
+                      10
+                    ],
+                    [
+                      12,
+                      10
+                    ]
+                  ]
+                },
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      -7,
+                      15
+                    ],
+                    [
+                      7,
+                      15
+                    ]
+                  ]
+                },
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      -2,
+                      20
+                    ],
+                    [
+                      2,
+                      20
+                    ]
+                  ]
+                }
+              ],
+              "pins": [
+                {
+                  "number": 1,
+                  "name": "GND",
+                  "at": [
+                    0,
+                    0
+                  ]
+                }
+              ],
+              "props": [],
+              "netlist": {}
+            },
+            "netlabel": {
+              "id": "netlabel",
+              "name": "Net label",
+              "category": "Other",
+              "refPrefix": "#LBL",
+              "kind": "label",
+              "description": "Gives a net a name; same-named labels are connected.",
+              "labelAt": [
+                4,
+                0
+              ],
+              "graphics": [
+                {
+                  "type": "circle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "r": 2,
+                  "fill": true
+                }
+              ],
+              "pins": [
+                {
+                  "number": 1,
+                  "name": "1",
+                  "at": [
+                    0,
+                    0
+                  ]
+                }
+              ],
+              "props": [
+                {
+                  "key": "net",
+                  "label": "Net name",
+                  "default": "OUT",
+                  "required": true,
+                  "show": true
+                }
+              ],
+              "netlist": {}
+            },
+            "resistor": {
+              "id": "resistor",
+              "name": "Resistor",
+              "category": "Passives",
+              "refPrefix": "R",
+              "labelAt": [
+                14,
+                -10
+              ],
+              "graphics": [
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      0,
+                      -30
+                    ],
+                    [
+                      0,
+                      -20
+                    ]
+                  ]
+                },
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      0,
+                      -20
+                    ],
+                    [
+                      6,
+                      -16.67
+                    ],
+                    [
+                      -6,
+                      -10
+                    ],
+                    [
+                      6,
+                      -3.33
+                    ],
+                    [
+                      -6,
+                      3.33
+                    ],
+                    [
+                      6,
+                      10
+                    ],
+                    [
+                      -6,
+                      16.67
+                    ],
+                    [
+                      0,
+                      20
+                    ]
+                  ]
+                },
+                {
+                  "type": "line",
+                  "points": [
+                    [
+                      0,
+                      20
+                    ],
+                    [
+                      0,
+                      30
+                    ]
+                  ]
+                }
+              ],
+              "pins": [
+                {
+                  "number": 1,
+                  "name": "1",
+                  "at": [
+                    0,
+                    -30
+                  ]
+                },
+                {
+                  "number": 2,
+                  "name": "2",
+                  "at": [
+                    0,
+                    30
+                  ]
+                }
+              ],
+              "props": [
+                {
+                  "key": "value",
+                  "label": "Resistance",
+                  "default": "1k",
+                  "unit": "Ω",
+                  "numeric": true,
+                  "required": true,
+                  "show": true
+                }
+              ],
+              "netlist": {
+                "spice": "{refdes} {n1} {n2} {value}"
+              }
+            }
+          }
+        }
+      },
+      "description": "A block with 3 parts: R1, R2, R3."
+    },
+    "directive": {
+      "id": "directive",
+      "name": "Analysis directive",
+      "category": "Analysis",
+      "refPrefix": "DIR",
+      "pinless": true,
+      "description": "A line that says what to simulate, such as .ac dec 20 10 1Meg. Double-click it to choose the analysis and fill in its values.",
+      "labelAt": [
+        20,
+        0
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -10,
+            -8
+          ],
+          "size": [
+            20,
+            16
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            -3,
+            0
+          ],
+          "r": 3,
+          "start": 0,
+          "span": 180
+        },
+        {
+          "type": "arc",
+          "center": [
+            3,
+            0
+          ],
+          "r": 3,
+          "start": 180,
+          "span": 180
+        }
+      ],
+      "pins": [],
+      "props": [
+        {
+          "key": "value",
+          "label": "Directive",
+          "default": "",
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{value}"
+      }
+    },
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "netlabel": {
+      "id": "netlabel",
+      "name": "Net label",
+      "category": "Other",
+      "refPrefix": "#LBL",
+      "kind": "label",
+      "description": "Gives a net a name; same-named labels are connected.",
+      "labelAt": [
+        4,
+        0
+      ],
+      "graphics": [
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 2,
+          "fill": true
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "net",
+          "label": "Net name",
+          "default": "OUT",
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    }
+  }
+}
