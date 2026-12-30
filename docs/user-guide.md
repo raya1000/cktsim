@@ -131,6 +131,8 @@ The window has two tabs: **Schematic** and **Results**. **F9** opens **Results**
 - **S-parameters:** shown when the circuit has RF ports numbered 1, 2 and so on, with an `.ac` line. **Save Touchstone File** writes an `.sNp` file.
 - **Operating point:** every DC voltage, and each device's bias.
 
+Tick a node in the list beside the plots to show its curve, or untick it to hide it. **Display all** and **Display none** above the list tick or untick every node at once, including those inside subcircuits. Your choice is kept when you simulate again.
+
 With `.step`, one tick shows a curve for each value, and a legend tells them apart. The operating point has a column for each value. **Save Touchstone File** writes a file for each, with the value added to the name you type, and replaces files that have those names.
 
 ### Smith chart

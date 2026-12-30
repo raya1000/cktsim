@@ -27,6 +27,34 @@ def test_simulate_plots_in_the_same_window(window):
     assert not hasattr(window, "_sim_proc")  # no separate program
 
 
+def test_display_all_and_none(window, qtbot, monkeypatch):
+    window.simulate()
+    ac = window.results.ac
+    names = [ac.traces.item(i).text() for i in range(ac.traces.count())]
+    draws = []
+    draw_markers = ac._show_markers
+    monkeypatch.setattr(ac, "_show_markers", lambda: (draws.append(1), draw_markers()))
+    qtbot.mouseClick(ac.none_button, Qt.LeftButton)
+    assert ac.shown() == [] and len(draws) == 1  # drawn once, not once for each node
+    assert not ac.left.listDataItems() and not ac.right.listDataItems()
+    window.simulate()
+    assert ac.shown() == []  # the choice is kept
+    ac.traces.item(0).setCheckState(Qt.Checked)
+    assert ac.shown() == names[:1]  # single nodes still work
+    qtbot.mouseClick(ac.all_button, Qt.LeftButton)
+    assert ac.shown() == names and len(ac.left.listDataItems()) == len(ac.right.listDataItems()) == len(names)
+
+
+def test_display_all_and_none_with_two_kinds_of_curve(window, qtbot):
+    window.directives.text.setPlainText(".dc V1 -1 1 0.5")
+    window.simulate()
+    sweep = window.results.dc
+    qtbot.mouseClick(sweep.all_button, Qt.LeftButton)
+    assert "I(V1)" in sweep.shown() and not sweep.left.isHidden() and not sweep.right.isHidden()
+    qtbot.mouseClick(sweep.none_button, Qt.LeftButton)
+    assert sweep.shown() == [] and not sweep.left.isHidden() and sweep.right.isHidden()
+
+
 def test_schematic_and_results_are_tabs(window):
     pages = window.pages
     assert [pages.tabText(i) for i in range(pages.count())] == ["Schematic", "Results"]
