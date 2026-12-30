@@ -53,8 +53,10 @@ pip install -e ".[dev]"
 cktsim examples/rc_lowpass.schx
 ```
 
-The analysis is a line in the Simulation panel, such as `.ac dec 20 10 1Meg`
-or `.tran 1u 10m`. A source takes part when its AC magnitude is set.
+The analysis is a directive on the schematic, such as `.ac dec 20 10 1Meg` or
+`.tran 1u 10m`. Press **S**, click on the schematic and fill in the form;
+double-click the directive to change it. Lines typed in the Simulation panel
+work too. A source takes part when its AC magnitude is set.
 Add an `.op` line to see the DC operating point of a linear circuit too;
 circuits with diodes or transistors always show it.
 

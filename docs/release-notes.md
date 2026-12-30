@@ -14,6 +14,7 @@ The zip also has the user guide and eleven example schematics and four example n
 - DC operating point and DC sweeps
 - Parameters (`.param`) and expressions as part values, in schematics and netlists
 - Repeated runs with different part values (`.step`)
+- Analysis directives made by filling in a form, and shown on the schematic
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
 - Plots that zoom with the mouse wheel or the arrow keys
 - Node names on the schematic, the same as in the netlist and the results

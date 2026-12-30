@@ -6,9 +6,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox, QTabWidget
+from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox, QTabWidget, QToolBar
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import Issue, build_circuit
+from schemcap.core.refdes import annotate
 from schemcap.core.writers import TemplateError, get_writer
 from schemcap.ui.main_window import APP_NAME as EDITOR_NAME
 from schemcap.ui.main_window import MainWindow
@@ -16,6 +17,8 @@ from schemcap.ui.scene import PLACE
 
 from ..core.analysis import simulate
 from ..core.devices import PARTS
+from ..core.directives import SYMBOL as DIRECTIVE
+from ..core.directives import collected, line_of, placed, problem
 from ..core.errors import Cancelled, SimulationError
 from ..core.expressions import ExpressionError
 from ..core.mega import meg_directives, meg_props
@@ -24,6 +27,7 @@ from ..core.port_numbers import follow_references, match_number, references
 from ..core.spice_out import with_ideal_lines
 from ..library import add_symbols
 from .common import ABOUT, APP_NAME, Progress
+from .directives import Directives
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
 from .netlist_window import is_netlist, show_netlist
 from .node_names import NodeNames
@@ -43,7 +47,7 @@ class SimulatorWindow(MainWindow):
         self.pages.addTab(self.takeCentralWidget(), "Schematic")  # taken first: Qt deletes one that is replaced
         self.pages.addTab(self.results, "Results")
         self.setCentralWidget(self.pages)
-        self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot it in the Results tab")
+        self.act_simulate.setStatusTip("Run the analysis directives and plot them in the Results tab")
         self.act_sim_python.setVisible(False)  # schemcap's setting for its external simulator
         self.act_open_netlist = self._action("Open SPICE &Netlist…", self.open_netlist, "Ctrl+Shift+O",
                                              "Simulate a .cir file directly, in a window of its own")
@@ -61,7 +65,13 @@ class SimulatorWindow(MainWindow):
         view_menu.insertSeparator(panels)
         self.act_node_names.setChecked(self.settings.value(self.NODE_NAMES_KEY, False, type=bool))
         self.node_names.set_on(self.act_node_names.isChecked())
+        self.act_directive = self._action("&Analysis Directive…", lambda: self._choose_symbol(DIRECTIVE), "S",
+                                          "Click on the schematic to add a line that says what to simulate")
+        place_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_ground in m.actions())
+        place_menu.insertAction(self.act_ground, self.act_directive)
+        self.findChild(QToolBar, "Main").insertAction(self.act_rotate, self.act_directive)
         self._number_rf_ports()
+        self.placed_directives = Directives(self)
         self._allow_expressions()
         self._follow_pages()
 
@@ -74,7 +84,7 @@ class SimulatorWindow(MainWindow):
     def _follow_pages(self) -> None:
         """Keys such as Delete and R must not change a drawing that is out of sight behind the results."""
         drawing = (self.act_cut, self.act_copy, self.act_paste, self.act_dup, self.act_delete, self.act_select_all,
-                   self.act_rotate, self.act_mirror, self.act_annotate, self.act_select, self.act_wire, self.act_note,
+                   self.act_rotate, self.act_mirror, self.act_annotate, self.act_select, self.act_wire, self.act_note, self.act_directive,
                    self.act_ground, self.act_label, self.act_resistor, self.act_capacitor, self.act_zoom_in,
                    self.act_zoom_out, self.act_fit, self.act_node_names)
 
@@ -102,6 +112,18 @@ class SimulatorWindow(MainWindow):
         if item.data(Qt.UserRole):
             self.show_schematic()
         super()._goto_issue(item)
+
+    def annotate(self) -> None:
+        """Without counting the directives, which have no reference."""
+        changes = self.doc.edit("Annotate", lambda s: annotate(s, self.library)) or {}
+        count = sum(not self.placed_directives.is_directive(cid) for cid in changes)
+        self.statusBar().showMessage(f"Annotate: {count} parts renumbered", 4000)
+
+    def _edit_component(self, cid: str) -> None:
+        if self.placed_directives.is_directive(cid):
+            self.placed_directives.edit(cid)
+        else:
+            super()._edit_component(cid)
 
     def show_node_names(self, on: bool) -> None:
         """Draw the names that the netlist and the results use, on screen and in exported images."""
@@ -134,6 +156,8 @@ class SimulatorWindow(MainWindow):
         def numbered_ghost():
             if self.scene._ghost:
                 match_number(self.scene._ghost.comp, self.library)
+                if self.scene._place_symbol == DIRECTIVE:
+                    self.scene._ghost.comp.refdes = ""
             update_ghost()
 
         self.doc.edit, self.scene._update_ghost = numbered_edit, numbered_ghost
@@ -146,7 +170,11 @@ class SimulatorWindow(MainWindow):
 
     def run_checks(self) -> list:
         """schemcap's checks, with the values of expressions in their places."""
-        drawn, found, parts = self.doc.schematic, [], {}
+        whole, found, parts = self.doc.schematic, [], {}
+        for comp in placed(whole, self.library):
+            if wrong := problem(line_of(comp)):
+                found.append(Issue("error", wrong, (comp.x, comp.y), (comp.id,)))
+        drawn = collected(whole, self.library, [i for issue in found for i in issue.item_ids])
         try:
             parameters = Parameters(drawn.directives)
         except SimulationError as exc:
@@ -163,7 +191,7 @@ class SimulatorWindow(MainWindow):
         try:
             issues = super().run_checks()
         finally:
-            self.doc.schematic = drawn
+            self.doc.schematic = whole
         if found and not issues:
             self.issues.clear()  # it says that there are no problems
         for row, issue in enumerate(found):
@@ -174,7 +202,8 @@ class SimulatorWindow(MainWindow):
 
     def _netlist_text(self, writer_id: str) -> str | None:
         """Shown and exported netlists say Meg, because M is milli to every program that reads them."""
-        drawn = self.doc.schematic
+        whole = self.doc.schematic
+        drawn = collected(whole, self.library)
         self.doc.schematic = replace(drawn, directives=meg_directives(drawn.directives), components={
             i: replace(c, props=meg_props(c.props)) for i, c in drawn.components.items()})
         try:
@@ -185,11 +214,11 @@ class SimulatorWindow(MainWindow):
             QMessageBox.critical(self, APP_NAME, f"Netlist error: {exc}")
             return None
         finally:
-            self.doc.schematic = drawn
+            self.doc.schematic = whole
 
     def symbol_modes(self) -> tuple[SymbolMode, ...]:
         """What "Symbols for" offers: the parts this version can simulate, or every symbol."""
-        return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset(PARTS)), GENERAL
+        return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset([*PARTS, DIRECTIVE])), GENERAL
 
     def setWindowTitle(self, title: str) -> None:  # noqa: N802 (Qt name)
         super().setWindowTitle(title.replace(EDITOR_NAME, APP_NAME))
@@ -214,7 +243,7 @@ class SimulatorWindow(MainWindow):
             if errors:
                 raise SimulationError("Fix these first: " + " ".join(i.message for i in errors))
             folder = Path(self.doc.path).parent if self.doc.path else None
-            circuit = build_circuit(self.doc.schematic, self.library)
+            circuit = build_circuit(collected(self.doc.schematic, self.library), self.library)
             with Progress(self) as progress:
                 result = simulate(circuit, folder, progress)
         except (SimulationError, Cancelled) as exc:

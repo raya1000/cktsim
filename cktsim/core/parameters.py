@@ -14,6 +14,7 @@ from .spice import Card, Definition, Instance, NetlistError, cards_of, expand, p
 from .sweeps import parse_step
 
 PANEL = "Simulation panel"
+ON_SCHEMATIC = "* Directives on the schematic"  # the lines after this one are those placed on the drawing
 BRACES = re.compile(r"\{[^{}]*\}")  # quotes mean nothing in a schematic
 WORDS = (".param", ".params", ".parameter")
 
@@ -26,7 +27,11 @@ class Parameters:
     """
 
     def __init__(self, directives: str, given: dict[str, float] | None = None):
-        cards = cards_of(meg_directives(directives).splitlines(), 1, PANEL)
+        lines = meg_directives(directives).splitlines()
+        end = lines.index(ON_SCHEMATIC) if ON_SCHEMATIC in lines else len(lines)
+        cards = cards_of(lines[:end], 1, PANEL)
+        for line in lines[end + 1:]:
+            cards += cards_of([line], 0, f"The directive {line}")
         table: dict[str, tuple[str, Card]] = {}
         for card in cards:
             if card.word in WORDS:

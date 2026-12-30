@@ -1,0 +1,20 @@
+{
+  "id": "directive",
+  "name": "Analysis directive",
+  "category": "Analysis",
+  "refPrefix": "DIR",
+  "pinless": true,
+  "description": "A line that says what to simulate, such as .ac dec 20 10 1Meg. Double-click it to choose the analysis and fill in its values.",
+  "labelAt": [20, 0],
+  "graphics": [
+    {"type": "rect", "at": [-10, -8], "size": [20, 16]},
+    {"type": "line", "points": [[-7, 0], [7, 0]]},
+    {"type": "arc", "center": [-3, 0], "r": 3, "start": 0, "span": 180},
+    {"type": "arc", "center": [3, 0], "r": 3, "start": 180, "span": 180}
+  ],
+  "pins": [],
+  "props": [
+    {"key": "value", "label": "Directive", "default": "", "show": true}
+  ],
+  "netlist": {"spice": "{value}"}
+}

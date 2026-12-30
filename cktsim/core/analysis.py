@@ -312,8 +312,8 @@ def _simulate(circuit: Circuit, folder: Path | None, progress: Progress | None,
               models: list[tuple[str, str, float]] = ()) -> Results:
     wants_ac, wants_op, wants_tran, wants_dc = (_has(circuit.directives, w) for w in (".ac", ".op", ".tran", ".dc"))
     if not (wants_ac or wants_op or wants_tran or wants_dc):
-        raise SimulationError("The Simulation panel does not say what to run. Add a line such as .ac dec 20 10 1Meg "
-                              "for a frequency response, .tran 1u 10m for waveforms, or .dc V1 0 5 0.1 for a sweep.")
+        raise SimulationError("The schematic does not say what to run. Choose Place > Analysis Directive, or type a line in "
+                              "the Simulation panel, such as .ac dec 20 10 1Meg for a frequency response.")
     tran = parse_tran(circuit.directives) if wants_tran else None
     results = Results()
     if wants_ac or wants_op:
