@@ -76,6 +76,16 @@ class CurvePlots(QWidget):
         self.lines: dict[str, list[Line]] = {}  # those of the ticked curves
         self.traces = QListWidget()
         self.traces.itemChanged.connect(self._draw)
+        self.all_button = QPushButton("Display all")
+        self.all_button.clicked.connect(lambda: self.tick_all(True))
+        self.none_button = QPushButton("Display none")
+        self.none_button.clicked.connect(lambda: self.tick_all(False))
+        chooser = QWidget()
+        column = QVBoxLayout(chooser)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        for w in (self.all_button, self.none_button, self.traces):
+            column.addWidget(w)
         self.left = HoverPlot(background="w")
         self.right = HoverPlot(background="w")
         self.markers = markers
@@ -97,7 +107,7 @@ class CurvePlots(QWidget):
             self._watch(plot)
         self.right.setXLink(self.left)
         self.split = QSplitter(Qt.Horizontal)
-        for w in (self.traces, self.left, self.right):
+        for w in (chooser, self.left, self.right):
             self.split.addWidget(w)
         self.split.setSizes([140, 500, 500])
         self.box = QVBoxLayout(self)
@@ -116,6 +126,15 @@ class CurvePlots(QWidget):
     def shown(self) -> list[str]:
         items = [self.traces.item(i) for i in range(self.traces.count())]
         return [i.text() for i in items if i.checkState() == Qt.Checked]
+
+    def tick_all(self, on: bool) -> None:
+        """Tick every curve in the list, or none, and draw once."""
+        self.traces.blockSignals(True)
+        for i in range(self.traces.count()):
+            self.traces.item(i).setCheckState(Qt.Checked if on else Qt.Unchecked)
+        self.traces.blockSignals(False)
+        self.traces.viewport().update()  # the list did not hear of the changes either
+        self._draw()
 
     def clear(self) -> None:
         """Remove the curves but remember which were ticked, and the markers."""
