@@ -123,6 +123,8 @@ When something cannot be read, the message names the line and the window selects
 
 ## Read the results
 
+The window has two tabs: **Schematic** and **Results**. **F9** opens **Results**. Click a tab to switch, or press **Ctrl+1** for the schematic and **Ctrl+2** for the results. The Simulation and Properties panels stay beside both, so you can change a value and press **F9** again without leaving the plots. The keys and buttons that edit the drawing work only while the schematic is showing.
+
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.
 - **AC:** magnitude in dB relative to 1 V, and phase.
 - **DC sweep:** voltages and currents against the swept source.
@@ -228,7 +230,7 @@ How closely the microstrip junctions agree with a numerical solution at low freq
 
 How the junctions change with frequency has not been compared. The equations for bends were made for up to 12 GHz on a 1 mm substrate, and up to 24 GHz on a 0.5 mm one.
 
-The Results panel says when a part's dimensions, or the frequency, are outside the range the equations were made for.
+The Results tab says when a part's dimensions, or the frequency, are outside the range the equations were made for.
 
 - **AC and S-parameters** include the loss of metal and dielectric, and the way microstrip changes with frequency. Metal is taken as smooth, so rough copper loses more than shown.
 - **Transient analysis and the operating point** leave out loss and that change with frequency. Bends, T-junctions and crosses are plain connections there, and a radial stub is an inductor and a capacitor. Very short lines make transient analysis slow, because the time step cannot be longer than the shortest line's delay.

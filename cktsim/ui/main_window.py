@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox
+from PySide6.QtWidgets import QDockWidget, QFileDialog, QListWidgetItem, QMenu, QMessageBox, QTabWidget
 from schemcap.core.modes import CKTSIM, GENERAL, SymbolMode
 from schemcap.core.netlist import Issue, build_circuit
 from schemcap.core.writers import TemplateError, get_writer
@@ -38,10 +38,12 @@ class SimulatorWindow(MainWindow):
     def __init__(self, library, path: str | None = None, **kwargs):
         super().__init__(add_symbols(library), path, **kwargs)
         self.results = ResultsPanel()
-        self.results_dock = self._add_dock("Results", self.results, Qt.BottomDockWidgetArea)
-        self.tabifyDockWidget(self.issues_dock, self.results_dock)  # side by side, the plots would be too narrow
-        self.results_dock.hide()
-        self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot the results")
+        self.pages = QTabWidget()
+        self.pages.setDocumentMode(True)
+        self.pages.addTab(self.takeCentralWidget(), "Schematic")  # taken first: Qt deletes one that is replaced
+        self.pages.addTab(self.results, "Results")
+        self.setCentralWidget(self.pages)
+        self.act_simulate.setStatusTip("Run the analysis in the Simulation panel and plot it in the Results tab")
         self.act_sim_python.setVisible(False)  # schemcap's setting for its external simulator
         self.act_open_netlist = self._action("Open SPICE &Netlist…", self.open_netlist, "Ctrl+Shift+O",
                                              "Simulate a .cir file directly, in a window of its own")
@@ -53,10 +55,53 @@ class SimulatorWindow(MainWindow):
         panels = self.findChild(QDockWidget, "Symbols").toggleViewAction()
         view_menu.insertAction(panels, self.act_node_names)
         view_menu.insertSeparator(panels)
+        self.act_schematic_page = self._action("&Schematic Tab", self.show_schematic, "Ctrl+1", "Show the schematic")
+        self.act_results_page = self._action("&Results Tab", self.show_results, "Ctrl+2", "Show the simulation results")
+        view_menu.insertActions(panels, [self.act_schematic_page, self.act_results_page])
+        view_menu.insertSeparator(panels)
         self.act_node_names.setChecked(self.settings.value(self.NODE_NAMES_KEY, False, type=bool))
         self.node_names.set_on(self.act_node_names.isChecked())
         self._number_rf_ports()
         self._allow_expressions()
+        self._follow_pages()
+
+    def show_schematic(self) -> None:
+        self.pages.setCurrentWidget(self.view)
+
+    def show_results(self) -> None:
+        self.pages.setCurrentWidget(self.results)
+
+    def _follow_pages(self) -> None:
+        """Keys such as Delete and R must not change a drawing that is out of sight behind the results."""
+        drawing = (self.act_cut, self.act_copy, self.act_paste, self.act_dup, self.act_delete, self.act_select_all,
+                   self.act_rotate, self.act_mirror, self.act_annotate, self.act_select, self.act_wire, self.act_note,
+                   self.act_ground, self.act_label, self.act_resistor, self.act_capacitor, self.act_zoom_in,
+                   self.act_zoom_out, self.act_fit, self.act_node_names)
+
+        def update():
+            seen = self.pages.currentWidget() is self.view
+            for act in drawing:
+                act.setEnabled(seen)
+            self.act_edit_note.setEnabled(seen and len(self.scene.selected_ids()[2]) == 1)
+
+        self.pages.currentChanged.connect(update)
+        self.scene.selectionIdsChanged.connect(update)  # schemcap enables Edit Text for a selected comment
+        replace_drawing = self.doc.replace
+
+        def show_new_drawing(*args, **kwargs):
+            replace_drawing(*args, **kwargs)
+            self.show_schematic()
+
+        self.doc.replace = show_new_drawing  # for New, Open, Open Recent and a restored drawing
+
+    def _choose_symbol(self, sid: str) -> None:
+        self.show_schematic()
+        super()._choose_symbol(sid)
+
+    def _goto_issue(self, item: QListWidgetItem) -> None:
+        if item.data(Qt.UserRole):
+            self.show_schematic()
+        super()._goto_issue(item)
 
     def show_node_names(self, on: bool) -> None:
         """Draw the names that the netlist and the results use, on screen and in exported images."""
@@ -160,7 +205,10 @@ class SimulatorWindow(MainWindow):
     def simulate(self) -> bool:
         """Replaces schemcap's Simulate (F9), which starts a separate program."""
         self.directives._apply()  # take in an .ac line typed within the last moment
+        checks_hidden = self.issues_dock.isHidden()
         issues = self.run_checks()
+        if checks_hidden and not issues:
+            self.issues_dock.hide()  # it would only take room from the plots
         errors = [i for i in issues if i.severity == "error"]
         try:
             if errors:
@@ -174,9 +222,8 @@ class SimulatorWindow(MainWindow):
             ok = False
         else:
             if issues:
-                result.notes.insert(0, f"{len(issues)} warning{'s' * (len(issues) > 1)}: see the Checks tab.")
+                result.notes.insert(0, f"{len(issues)} warning{'s' * (len(issues) > 1)}: see the Checks panel.")
             self.results.show_results(result, self.doc.schematic.title)
             ok = True
-        self.results_dock.show()
-        self.results_dock.raise_()
+        self.show_results()
         return ok

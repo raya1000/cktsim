@@ -23,8 +23,54 @@ def test_simulate_plots_in_the_same_window(window):
     window.act_simulate.trigger()  # what F9 does
     assert window.results.ac.shown() == ["IN", "OUT"]
     assert len(window.results.ac.left.listDataItems()) == 2
-    assert not window.results_dock.isHidden()
+    assert window.pages.currentWidget() is window.results
     assert not hasattr(window, "_sim_proc")  # no separate program
+
+
+def test_schematic_and_results_are_tabs(window):
+    pages = window.pages
+    assert [pages.tabText(i) for i in range(pages.count())] == ["Schematic", "Results"]
+    assert pages.currentWidget() is window.view
+    window.simulate()
+    assert pages.currentWidget() is window.results and window.issues_dock.isHidden()  # no problems to list
+    window.act_schematic_page.trigger()
+    assert pages.currentWidget() is window.view
+    window.act_results_page.trigger()
+    assert pages.currentWidget() is window.results
+    assert window.results.ac.shown() == ["IN", "OUT"]  # still there
+
+
+def test_the_hidden_drawing_is_not_edited(window):
+    window.scene.select_all()
+    parts = len(window.doc.schematic.components)
+    window.simulate()
+    window.act_delete.trigger()
+    window.act_wire.trigger()
+    assert len(window.doc.schematic.components) == parts and window.scene.mode == "select"
+    window.show_schematic()
+    window.act_delete.trigger()
+    assert not window.doc.schematic.components
+
+
+def test_what_needs_the_drawing_shows_it(window):
+    window.show_results()
+    window.palette.symbolChosen.emit("resistor")
+    assert window.pages.currentWidget() is window.view and window.scene.mode == "place"
+    window.scene.cancel()
+    window.show_results()
+    window.open_path("examples/rectifier.schx")
+    assert window.pages.currentWidget() is window.view
+    window.show_results()
+    window.new_file()
+    assert window.pages.currentWidget() is window.view
+    window._choose_symbol("resistor")
+    click(window, 0, 0)
+    window.scene.cancel()
+    window.show_results()
+    window.run_checks()
+    window.issues.itemActivated.emit(window.issues.item(0))
+    assert window.pages.currentWidget() is window.view
+    assert not window.issues_dock.isHidden()
 
 
 def test_an_error_replaces_old_curves(window):

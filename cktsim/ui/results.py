@@ -1,4 +1,4 @@
-"""The Results panel: waveforms, AC response, S-parameters and the operating point."""
+"""The Results tab: waveforms, AC response, S-parameters and the operating point."""
 
 from __future__ import annotations
 
