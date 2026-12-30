@@ -136,6 +136,17 @@ def parse_steps(directives: str) -> list[Sweep]:
     return steps
 
 
+def own_setting(props: dict[str, str]) -> str:
+    """The setting that ``.step R1`` changes, or nothing when the line must name one."""
+    if "waveform" in props:
+        return "dc"
+    if "value" in props:
+        return "value"
+    # an expression in braces is a number too, by the time a value is put in its place
+    filled = [k for k, v in props.items() if v.strip() and (parse_value(v) is not None or v.strip()[0] == "{")]
+    return filled[0] if len(filled) == 1 else ""
+
+
 def with_part(circuit: Circuit, target: str, value: float) -> Circuit:
     """A copy of the circuit where the part has another value."""
     refs = {e.refdes.lower(): i for i, e in enumerate(circuit.elements)}
@@ -148,15 +159,7 @@ def with_part(circuit: Circuit, target: str, value: float) -> Circuit:
     part = circuit.elements[index]
     # the empty ones, such as an initial voltage, can be given a value too
     settings = {k.lower(): k for k, v in part.props.items() if not v.strip() or parse_value(v) is not None}
-    filled = [k for k in settings.values() if part.props[k].strip()]
-    if key:
-        key = settings.get(key.lower(), "")
-    elif "waveform" in part.props:
-        key = "dc"
-    elif "value" in part.props:
-        key = "value"
-    elif len(filled) == 1:
-        key = filled[0]
+    key = settings.get(key.lower(), "") if key else own_setting(part.props)
     if not key:
         names = ", ".join(f"{part.refdes}.{k}" for k in settings.values()) or "none"
         raise SimulationError(f"The .step line must say which setting of {part.refdes} to change: {names}.")

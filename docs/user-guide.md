@@ -36,7 +36,21 @@ Press **N**, or choose **View > Node Names**, to show the name of every node in 
 
 ## Say what to simulate
 
-Type one or more of these lines in the **Simulation** panel:
+Place one or more **analysis directives** on the schematic. You do not need to know their syntax.
+
+1. Press **S**, or click **Analysis Directive** in the toolbar, then click on the schematic. The symbol is also in the **Symbols** list, under Analysis.
+2. Choose the directive from the list and fill in its fields. The line they make is shown below the fields, with what is still missing.
+3. Click **Generate Directive**. The line appears on the schematic.
+
+- **Double-click** a directive to change it. The form opens with its values.
+- Directives can be moved, copied, deleted and undone like parts. They are saved in the file and are in exported images and netlists.
+- A field for a source, part, parameter or model lists those in your schematic. You can also type a name.
+- Every field for a number takes an expression in braces, such as `{5*Ra*1u}`.
+- For a line that has no form, choose **Type the line yourself**.
+
+You can still type lines in the **Simulation** panel. They work together with those on the schematic, so do not give the same analysis in both. **Move These Lines to Schematic** turns the typed lines into symbols below the drawing.
+
+These are the lines and what they do:
 
 | Line | What it does |
 | --- | --- |
@@ -70,7 +84,7 @@ A `.param` line gives a value a name. Type the name in braces wherever a part ta
 
 | Where | What to type |
 | --- | --- |
-| Simulation panel | `.param Ra=1k` |
+| A directive | `.param Ra=1k` |
 | R1's value | `{Ra}` |
 | Another part's value | `{2*Ra}` or `{1/(2*pi*Ra*1u)}` |
 

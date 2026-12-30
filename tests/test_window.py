@@ -188,7 +188,7 @@ def test_about_names_the_simulator(window, monkeypatch):
 def test_the_symbols_list_shows_what_this_version_simulates(window, lib):
     from cktsim.core.devices import PARTS
 
-    assert window.symbol_mode.id == "cktsim" and window.symbol_mode.types == PARTS.keys()
+    assert window.symbol_mode.id == "cktsim" and window.symbol_mode.types == {*PARTS, "directive"}
     shown = window.palette.mode_box
     assert [shown.itemText(i) for i in range(shown.count())] == ["cktsim", "General"]
     window.palette.search.setText("mixer")

@@ -60,11 +60,13 @@ class Card:
     """One line of the netlist, with its continuation lines joined on."""
 
     text: str
-    line: int
+    line: int  # 0 for a line that stands alone, which ``file`` then describes
     file: str = ""  # the name of an included file
 
     def error(self, message: str) -> NetlistError:
         where = f"{self.file} line {self.line}" if self.file else f"Line {self.line}"
+        if not self.line:
+            where = self.file
         return NetlistError(f"{where}: {message}", None if self.file else self.line)
 
     @property
