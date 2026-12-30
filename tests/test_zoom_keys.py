@@ -26,11 +26,12 @@ def test_each_arrow_zooms_one_axis_around_the_mouse(simulated, qtbot, side, key,
     ac = simulated("rc_lowpass").results.ac
     plot, other = (ac.left, ac.right) if side == "left" else (ac.right, ac.left)
     view = plot.getViewBox()
+    for p in (plot, other):
+        p.disableAutoRange()  # it would refit the other axis when the numbers beside the plot change width
     pos = plot.mapFromScene(view.sceneBoundingRect().center()) + QPoint(60, 40)
     qtbot.mouseMove(plot.viewport(), pos)
     before, under, others = spans(plot), view.mapSceneToView(plot.mapToScene(pos)), spans(other)
     qtbot.keyClick(plot, key)
-    QApplication.processEvents()
     np.testing.assert_allclose(spans(plot), before * (x, y), rtol=1e-6)
     np.testing.assert_allclose(spans(other), others * (x, 1), rtol=1e-6)  # they share the frequency axis
     now = view.mapSceneToView(plot.mapToScene(pos))
@@ -39,6 +40,7 @@ def test_each_arrow_zooms_one_axis_around_the_mouse(simulated, qtbot, side, key,
 
 def test_away_from_the_mouse_it_zooms_around_the_middle(simulated, qtbot):  # noqa: F811
     tran = simulated("rectifier").results.tran
+    tran.left.disableAutoRange()
     qtbot.mouseMove(tran.traces)
     middle = np.mean(tran.left.viewRange(), axis=1)
     before = spans(tran.left)
