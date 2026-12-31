@@ -90,6 +90,13 @@ _MODEL = re.compile(r"^\.model\s+(\S+?)\s+([A-Za-z]+)\b(.*)$", re.IGNORECASE)
 _PARAM = re.compile(r"([A-Za-z_]\w*)\s*=\s*([^\s,()]+)")
 
 
+def _file_text(path: Path) -> str:
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise SimulationError(f"Could not read the model file {path}: {exc.strerror or exc}.") from exc
+
+
 class ModelLibrary:
     def __init__(self) -> None:
         self._models: dict[str, Model] = {}
@@ -133,10 +140,7 @@ class ModelLibrary:
         self._models[name.strip().upper()] = replace(model, params={**model.params, key: value})
 
     def read_file(self, path: Path) -> None:
-        try:
-            self.read(Path(path).read_text(encoding="utf-8", errors="replace"))
-        except OSError as exc:
-            raise SimulationError(f"Could not read the model file {path}: {exc.strerror or exc}.") from exc
+        self.read(_file_text(path))
 
     def lookup(self, name: str) -> Model:
         return self._models[name.strip().upper()]
@@ -168,3 +172,14 @@ def load_models(files: list[str], directives: str = "", folder: Path | None = No
     for text in data_files(".lib").values():
         library.read(text)
     return library
+
+
+def model_lines(files: list[str], directives: str = "", folder: Path | None = None) -> dict[str, str]:
+    """The ``.model`` line of every model, by its name in capitals. The first one wins, as in ``load_models``."""
+    texts = [directives, *(_file_text((folder or Path()) / name) for name in files)]
+    found: dict[str, str] = {}
+    for text in [*texts, *data_files(".lib").values()]:
+        for line in _logical_lines(text):
+            if m := _MODEL.match(line):
+                found.setdefault(m.group(1).upper(), line)
+    return found

@@ -14,6 +14,7 @@ from schemcap.core.netlist import GROUND, Circuit
 from schemcap.core.values import parse_value
 
 from ..library import standard_pins
+from .blocks import expand
 from .dc import operating_point
 from .dc import sweep as sweep_dc
 from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, part_type
@@ -241,7 +242,7 @@ def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | 
     ``with_params`` gives a netlist's circuit for other values of its parameters. A schematic's are worked out here.
     """
     if with_params is None:
-        drawn = circuit
+        drawn = expand(circuit)
         circuit = Parameters(drawn.directives).apply(drawn)
 
         def with_params(params: dict[str, float]) -> Circuit:

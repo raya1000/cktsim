@@ -5,7 +5,7 @@ The first public release of cktsim, a circuit simulator with a built-in schemati
 - **Windows:** `cktsim-VERSION-windows.zip`. Unzip it and run `cktsim.exe`; nothing else needs installing. The program is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**, if you trust this page.
 - **Any system with Python 3.11 or later:** `cktsim_app.py`. Run `python -m pip install PySide6 numpy scipy pyqtgraph` once, then `python cktsim_app.py`.
 
-The zip also has the user guide and eleven example schematics and four example netlists. Start with `rectifier.schx`.
+The zip also has the user guide and twelve example schematics and four example netlists. Start with `rectifier.schx`.
 
 ## What it does
 
@@ -14,6 +14,7 @@ The zip also has the user guide and eleven example schematics and four example n
 - DC operating point and DC sweeps
 - Parameters (`.param`) and expressions as part values, in schematics and netlists
 - Repeated runs with different part values (`.step`)
+- Blocks: a circuit made into a part of its own, to place as often as needed
 - Analysis directives made by filling in a form, and shown on the schematic
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
 - Plots that zoom with the mouse wheel or the arrow keys
