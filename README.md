@@ -75,6 +75,9 @@ each copy with its own values. Try `examples/attenuator_values.schx`.
 **Attenuators.** Choose **Tools > Attenuator Wizard**, give the attenuation, the
 impedance and pi, T or L, and the resistors are placed on the schematic.
 
+**Filters.** Choose **Tools > Filter Wizard** for a Butterworth or Chebyshev LC
+filter: lowpass, highpass, bandpass or bandstop, as a pi or a T.
+
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
 
