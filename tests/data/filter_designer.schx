@@ -1,0 +1,1133 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Chebyshev order 5 Band-Pass (T), f0 1000 MHz, BW 200 MHz, 50 ohm",
+  "components": [
+    {
+      "id": "22c1da08bca1",
+      "symbol": "rfport",
+      "at": [
+        100,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "8033748f4b1c",
+      "symbol": "ground",
+      "at": [
+        100,
+        340
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "778a808931d7",
+      "symbol": "inductor",
+      "at": [
+        250,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L1",
+      "props": {
+        "value": "67.8716n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "5fa44037b95d",
+      "symbol": "capacitor",
+      "at": [
+        350,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "C1",
+      "props": {
+        "value": "373.209f",
+        "ic": ""
+      }
+    },
+    {
+      "id": "e94b225fc320",
+      "symbol": "inductor",
+      "at": [
+        440,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "L2",
+      "props": {
+        "value": "1.29436n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "1fe118837d34",
+      "symbol": "capacitor",
+      "at": [
+        560,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C2",
+      "props": {
+        "value": "19.5697p",
+        "ic": ""
+      }
+    },
+    {
+      "id": "8e5fe2488e11",
+      "symbol": "ground",
+      "at": [
+        440,
+        310
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "a53a4045b144",
+      "symbol": "inductor",
+      "at": [
+        770,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L3",
+      "props": {
+        "value": "101.095n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "76a54bff6075",
+      "symbol": "capacitor",
+      "at": [
+        870,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "C3",
+      "props": {
+        "value": "250.559f",
+        "ic": ""
+      }
+    },
+    {
+      "id": "7f736884511e",
+      "symbol": "inductor",
+      "at": [
+        960,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "L4",
+      "props": {
+        "value": "1.29436n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "5a4457197e19",
+      "symbol": "capacitor",
+      "at": [
+        1080,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C4",
+      "props": {
+        "value": "19.5697p",
+        "ic": ""
+      }
+    },
+    {
+      "id": "06e075403cc1",
+      "symbol": "ground",
+      "at": [
+        960,
+        310
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "ec4989e7955a",
+      "symbol": "inductor",
+      "at": [
+        1290,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L5",
+      "props": {
+        "value": "67.8716n",
+        "ic": ""
+      }
+    },
+    {
+      "id": "b313f8b509c7",
+      "symbol": "capacitor",
+      "at": [
+        1390,
+        200
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "C5",
+      "props": {
+        "value": "373.209f",
+        "ic": ""
+      }
+    },
+    {
+      "id": "c46e52192a56",
+      "symbol": "rfport",
+      "at": [
+        1500,
+        280
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "d00fca048c6b",
+      "symbol": "ground",
+      "at": [
+        1500,
+        340
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    }
+  ],
+  "wires": [
+    {
+      "id": "b6d4472682c9",
+      "points": [
+        [
+          100,
+          320
+        ],
+        [
+          100,
+          340
+        ]
+      ]
+    },
+    {
+      "id": "5c5a18b35353",
+      "points": [
+        [
+          100,
+          240
+        ],
+        [
+          100,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "04ea24cc0e39",
+      "points": [
+        [
+          100,
+          200
+        ],
+        [
+          160,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "31c8f5d94625",
+      "points": [
+        [
+          160,
+          200
+        ],
+        [
+          180,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "de997feb390b",
+      "points": [
+        [
+          180,
+          200
+        ],
+        [
+          220,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "69645823ec25",
+      "points": [
+        [
+          280,
+          200
+        ],
+        [
+          320,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "e39430f0bdda",
+      "points": [
+        [
+          380,
+          200
+        ],
+        [
+          400,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "c0c8aa30ca8d",
+      "points": [
+        [
+          400,
+          200
+        ],
+        [
+          440,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "117eb35a05c1",
+      "points": [
+        [
+          440,
+          200
+        ],
+        [
+          440,
+          230
+        ]
+      ]
+    },
+    {
+      "id": "d39553d1352c",
+      "points": [
+        [
+          440,
+          230
+        ],
+        [
+          560,
+          230
+        ]
+      ]
+    },
+    {
+      "id": "a6586882c656",
+      "points": [
+        [
+          440,
+          310
+        ],
+        [
+          560,
+          310
+        ]
+      ]
+    },
+    {
+      "id": "40e49cdbfe3a",
+      "points": [
+        [
+          440,
+          230
+        ],
+        [
+          440,
+          250
+        ]
+      ]
+    },
+    {
+      "id": "ae3a917cf7c6",
+      "points": [
+        [
+          560,
+          230
+        ],
+        [
+          560,
+          250
+        ]
+      ]
+    },
+    {
+      "id": "775bdbe34e10",
+      "points": [
+        [
+          440,
+          200
+        ],
+        [
+          680,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "9cf8081e55fa",
+      "points": [
+        [
+          680,
+          200
+        ],
+        [
+          700,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "33d7602fee61",
+      "points": [
+        [
+          700,
+          200
+        ],
+        [
+          740,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "8a37ad363de7",
+      "points": [
+        [
+          800,
+          200
+        ],
+        [
+          840,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "5ed4fcd98286",
+      "points": [
+        [
+          900,
+          200
+        ],
+        [
+          920,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "7c85495d8204",
+      "points": [
+        [
+          920,
+          200
+        ],
+        [
+          960,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "b48f06fd63e9",
+      "points": [
+        [
+          960,
+          200
+        ],
+        [
+          960,
+          230
+        ]
+      ]
+    },
+    {
+      "id": "9d81ebec368b",
+      "points": [
+        [
+          960,
+          230
+        ],
+        [
+          1080,
+          230
+        ]
+      ]
+    },
+    {
+      "id": "66e992817f02",
+      "points": [
+        [
+          960,
+          310
+        ],
+        [
+          1080,
+          310
+        ]
+      ]
+    },
+    {
+      "id": "b8f8e664298d",
+      "points": [
+        [
+          960,
+          230
+        ],
+        [
+          960,
+          250
+        ]
+      ]
+    },
+    {
+      "id": "c32f9aa33ed4",
+      "points": [
+        [
+          1080,
+          230
+        ],
+        [
+          1080,
+          250
+        ]
+      ]
+    },
+    {
+      "id": "a8d263ef3338",
+      "points": [
+        [
+          960,
+          200
+        ],
+        [
+          1200,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "60499132ad6e",
+      "points": [
+        [
+          1200,
+          200
+        ],
+        [
+          1220,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "e7253108a8a7",
+      "points": [
+        [
+          1220,
+          200
+        ],
+        [
+          1260,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "5e11e65db5ad",
+      "points": [
+        [
+          1320,
+          200
+        ],
+        [
+          1360,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "f6a26f7fd328",
+      "points": [
+        [
+          1420,
+          200
+        ],
+        [
+          1440,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "a8f0815c4696",
+      "points": [
+        [
+          1440,
+          200
+        ],
+        [
+          1500,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "ea6b2dfbf62f",
+      "points": [
+        [
+          1500,
+          320
+        ],
+        [
+          1500,
+          340
+        ]
+      ]
+    },
+    {
+      "id": "641cccfad346",
+      "points": [
+        [
+          1500,
+          240
+        ],
+        [
+          1500,
+          200
+        ]
+      ]
+    }
+  ],
+  "directives": "* Chebyshev order 5 Band-Pass (T), f0 1000 MHz, BW 200 MHz, 50 ohm\n* Generated by RF Filter LC Designer\n* Ideal L and C: the component Q set in the designer is not included (L1, C1, L2, C2, L3, C3, L4, C4, L5, C5)\n.ac dec 500 100Meg 10G",
+  "modelFiles": [],
+  "symbols": {
+    "capacitor": {
+      "id": "capacitor",
+      "name": "Capacitor",
+      "category": "Passives",
+      "refPrefix": "C",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              -4
+            ],
+            [
+              12,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              4
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Capacitance",
+          "default": "100n",
+          "unit": "F",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial voltage",
+          "default": "",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "inductor": {
+      "id": "inductor",
+      "name": "Inductor",
+      "category": "Passives",
+      "refPrefix": "L",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Inductance",
+          "default": "10u",
+          "unit": "H",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial current",
+          "default": "",
+          "unit": "A",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    }
+  }
+}

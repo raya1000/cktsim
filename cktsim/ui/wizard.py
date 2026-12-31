@@ -128,20 +128,25 @@ class Wizard:
 
     DIALOG: type[WizardDialog]
     NAME: str
+    ADD = staticmethod(add_drawing)
 
-    def __init__(self, window, text: str, tip: str):
+    def __init__(self, window, text: str, tip: str, shortcut: str | None = None):
         self.window = window
-        self.action = window._action(text, self.start, None, tip)
+        self.action = window._action(text, self.start, shortcut, tip)
+
+    def dialog(self) -> WizardDialog | None:
+        return self.DIALOG(self.window.library, self.window.doc.schematic, self.window)
 
     def start(self) -> None:
         window = self.window
         window.show_schematic()
         window.scene.set_mode(SELECT)
-        dialog = self.DIALOG(window.library, window.doc.schematic, window)
-        if dialog.exec() and dialog.drawing:
+        dialog = self.dialog()
+        if dialog and dialog.exec() and dialog.drawing:
+            window.view.setFocus()  # the Simulation panel does not show new lines while the user is typing in it
             dx, dy = self._free_place(dialog.area)
-            parts, wires = window.doc.edit(f"Place {self.NAME.lower()}", lambda s: add_drawing(s, dialog.drawing, dx, dy))
-            window.scene.select_ids(parts, wires)
+            ids = window.doc.edit(f"Place {self.NAME.lower()}", lambda s: self.ADD(s, dialog.drawing, dx, dy))
+            window.scene.select_ids(*ids)
             placed, seen = dialog.area.translated(dx, dy), window.view.mapToScene(window.view.viewport().rect()).boundingRect()
             if placed.width() > seen.width() or placed.height() > seen.height():
                 window.act_fit.trigger()
