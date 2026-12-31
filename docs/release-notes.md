@@ -17,6 +17,7 @@ The zip also has the user guide and thirteen example schematics and four example
 - Blocks: a circuit made into a part of its own, to place as often as needed, each copy with its own values
 - An attenuator wizard: resistor values for a pi, T or L attenuator from its attenuation and impedance, exact or standard 1%, 2% and 5% ones, placed on the schematic
 - A filter wizard: Butterworth and Chebyshev LC filters, lowpass, highpass, bandpass or bandstop, as a pi or T, with exact or standard 1%, 2% and 5% values, placed on the schematic
+- A microstrip line wizard: the width from the impedance or the impedance from the width, the length from the angle or the angle from the length, and the loss, placed on the schematic with its substrate
 - Designs from the RF Filter Designer and the Diplexer (`.schx`) added to the open schematic
 - Analysis directives made by filling in a form, and shown on the schematic
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level

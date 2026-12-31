@@ -83,6 +83,10 @@ impedance and pi, T or L, and the resistors are placed on the schematic.
 **Filters.** Choose **Tools > Filter Wizard** for a Butterworth or Chebyshev LC
 filter: lowpass, highpass, bandpass or bandstop, as a pi or a T.
 
+**Microstrip lines.** Choose **Tools > Microstrip Line Wizard** to get a line's
+width from its impedance or the impedance from its width, and place the line
+with its substrate on the schematic.
+
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
 

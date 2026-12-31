@@ -518,10 +518,17 @@ _METERS = {"cm": 0.01, "in": 0.0254, "inch": 0.0254, "inches": 0.0254}
 SUBSTRATES = {"msubstrate": "microstrip", "ssubstrate": "stripline"}
 
 
+def meters(text: str) -> float | None:
+    """Elsewhere units are ignored, but here 1cm and 0.5in must not be read as meters."""
+    found = _UNIT.fullmatch(text)
+    return float(found[1]) * _METERS[found[2].lower()] if found else parse_value(text)
+
+
 def length(el: Element, key: str, most: float = 0.1) -> float:
-    """A length in meters. Elsewhere units are ignored, but here 1cm and 0.5in must not be read as meters."""
-    found = _UNIT.fullmatch(el.props.get(key) or "")
-    value = float(found[1]) * _METERS[found[2].lower()] if found else number(el, key)
+    """A length in meters."""
+    value = meters((el.props.get(key) or "").strip())
+    if value is None:
+        value = number(el, key)  # which says what is wrong
     if value > most:
         raise SimulationError(f"{el.refdes}: {key} is {value:g} meters. Lengths need a unit, such as 3mm, 20mil or 35um.")
     if value < 0:
