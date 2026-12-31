@@ -116,10 +116,53 @@ def resistor(el: Element, s: System) -> None:
     _resistance(s, el, *nodes(el, s), number(el, "value"))
 
 
+@dataclass(frozen=True)
+class Parasitics:
+    """What is in series with an ideal capacitor or inductor."""
+
+    ohms: float = 0.0
+    henries: float = 0.0
+    loss: float = 0.0  # 1 / Q for a Q that is the same at every frequency, else zero
+
+
+def parasitics(el: Element) -> Parasitics:
+    """From ESR and ESL, or from Q in the place of ESR. Empty settings are zero, and an empty Q is no loss.
+
+    Q is the reactance of the part's value over its series resistance. When the frequency where it
+    holds is given, that makes a fixed resistance.
+    """
+    ohms, henries = number(el, "esr", 0.0), number(el, "esl", 0.0)
+    for key, value in (("ESR", ohms), ("ESL", henries)):
+        if value < 0:
+            raise SimulationError(f"{el.refdes}: {key} must not be negative.")
+    if not el.props.get("q", "").strip():
+        return Parasitics(ohms, henries)
+    q = positive(el, "q")
+    if ohms:
+        raise SimulationError(f"{el.refdes}: ESR and Q are both set. They say the same thing, so clear one of them.")
+    if not el.props.get("fq", "").strip():
+        return Parasitics(0.0, henries, 1 / q)
+    x = 2 * math.pi * positive(el, "fq") * positive(el, "value")
+    return Parasitics(x / q if part_type(el) == "inductor" else 1 / (x * q), henries)
+
+
 @part("capacitor", "capacitor_pol", dc_ties=())
 def capacitor(el: Element, s: System) -> None:
     a, b = nodes(el, s)
     farads = number(el, "value")
+    extra = parasitics(el)
+    if extra != Parasitics():
+        i = _inductance(s, el.refdes, a, b, extra.henries)
+        s.add_g(i, i, -extra.ohms)
+        # the voltage v across the capacitance is an extra unknown: jw C v = I
+        v = s.internal(f"{el.refdes} inside")
+        s.add_g(i, v, -1.0)
+        s.add_g(v, i, -1.0)
+        s.add_c(v, v, farads)
+        if extra.loss:  # v is then also across the loss, 1 / (wCQ): jw C v = (1 + j/Q) I, which holds at 0 Hz too
+            s.add_varying(v, i, lambda freqs: np.full(len(freqs), -1j * extra.loss))
+        s.start_charge[v] = farads * number(el, "ic", 0.0)
+        return
     _capacitance(s, a, b, farads)
     for row, sign in ((a, 1), (b, -1)):
         s.start_charge[row] = s.start_charge.get(row, 0.0) + sign * farads * number(el, "ic", 0.0)
@@ -127,7 +170,13 @@ def capacitor(el: Element, s: System) -> None:
 
 @part("inductor")
 def inductor(el: Element, s: System) -> None:
-    s.start_current[_inductance(s, el.refdes, *nodes(el, s), number(el, "value"))] = number(el, "ic", 0.0)
+    henries, extra = number(el, "value"), parasitics(el)
+    i = _inductance(s, el.refdes, *nodes(el, s), henries + extra.henries)
+    if extra.ohms:
+        s.add_g(i, i, -extra.ohms)
+    if extra.loss:
+        s.add_varying(i, i, lambda freqs: -2 * np.pi * freqs * henries * extra.loss)
+    s.start_current[i] = number(el, "ic", 0.0)
 
 
 @part("potentiometer", ties=((1, 2, 3),))

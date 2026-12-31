@@ -42,6 +42,8 @@ parts; set "Symbols for" to General to see them all. See the [user guide](docs/u
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 
+Capacitors and inductors can have ESR, ESL or Q: double-click the part. Blank means an ideal part.
+
 ## Install from source
 
 Python 3.11 or later and git are required.
