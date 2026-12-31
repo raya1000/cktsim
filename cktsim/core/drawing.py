@@ -18,11 +18,13 @@ class Drawing:
         self.sch, self.symbols, self.others = Schematic(), symbols, others
         self._reserved: set[str] = set()
 
-    def place(self, kind: str, x: int, y: int, **settings) -> None:
+    def place(self, kind: str, x: int, y: int, **settings) -> str:
+        """Returns the reference."""
         sym = self.symbols.get(kind)
         ref = next_refdes(self.others, sym.ref_prefix, self._reserved) if sym.is_element else ""
         self._reserved.add(ref)
         self.sch.add_component(Component(kind, x, y, ref, **settings))
+        return ref
 
     def wire(self, *points: Point) -> None:
         """A wire connects to a pin only at its end."""

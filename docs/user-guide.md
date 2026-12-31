@@ -283,6 +283,22 @@ Press **S**, click on the schematic and choose **.globalq**. Choose capacitors o
 - To see the response, put an RF port on each end, set the ports' impedance to that of the source and the load, and add an `.ac` line.
 - One **Undo** removes the whole filter.
 
+## Work out a microstrip line
+
+1. Choose **Tools > Microstrip Line Wizard**.
+2. Under **Substrate**, type the board's values, or choose a substrate that is already on the schematic.
+3. Type the frequency. `1G` and `1 GHz` are the same.
+4. Type the **Impedance** to get the width, or the **Width** to get the impedance. Type the **Angle** to get the length, or the **Length** to get the angle. The values that are worked out are blue and slanted.
+5. Click **Place on Schematic**. The line appears in a free place, with its substrate if that is a new one.
+
+- **What stays when you change something else:** the value you typed last. After typing 50 Ω, a new substrate height changes the width. After typing a width, it changes the impedance.
+- **Lengths in** is the unit of the lengths that are worked out, and of those you type without a unit. You can always type one, such as `35um` or `3.4mil`.
+- **Impedance, angle and effective permittivity** are those of the line without loss at that frequency. **Simulated, with loss** is what the simulation will have. It is slightly higher, because the current goes a little way into the metal. The difference is largest for thin substrates and low frequencies.
+- **Conductor and dielectric loss** are for the whole length. Metal is taken as smooth, and there is no loss by radiation.
+- **Conductor loss can be lower than in other calculators.** cktsim counts the current in the sides of the strip too, which matters when the metal is thick compared with the width.
+- **Single mode up to** is the frequency above which other waves can travel along the line.
+- The wizard uses the same equations as the simulation. See "Microstrip and stripline" below for how exact they are.
+
 ## Import a filter or diplexer design
 
 The RF Filter Designer and the Diplexer save their designs as `.schx` files. To add one to the schematic that is open:
