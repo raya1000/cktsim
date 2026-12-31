@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -19,11 +20,13 @@ from schemcap.core.symbols import SymbolDef
 
 from .blocks import TYPE
 from .devices import SUBSTRATES, WITH_MODEL
-from .directives import collected, is_directive, split_panel
+from .directives import collected, is_directive, is_number, split_panel
 from .errors import SimulationError
 from .expressions import ExpressionError
 from .models import model_lines
 from .parameters import WORDS, Parameters
+from .spice import cards_of, param_line
+from .sweeps import own_setting
 
 CATEGORY = "Blocks"
 SIDES = ("left", "right", "top", "bottom")
@@ -124,6 +127,82 @@ def terminals(choice: Choice) -> list[Terminal]:
     return result
 
 
+@dataclass
+class Value:
+    """A number in the circuit that each placed copy of the block can have its own of."""
+
+    key: str  # the property's
+    label: str
+    default: str
+    unit: str
+    numeric: bool
+    target: dict[str, str]  # {"param": name}, or {"part": refdes, "key": setting}
+    used: bool
+
+
+def values(choice: Choice, earlier: dict[str, Any] | None = None) -> list[Value]:
+    """The parameters that the chosen parts use, then the parts' numbers. Those that are worked out from others are left out.
+
+    Marked are those that the ``earlier`` version of the block had, or else the parameters.
+    """
+    sch, symbols = choice.sch, choice.symbols
+    before = None if earlier is None else [tuple(sorted(t.items())) for t in earlier.get("settings", {}).values()]
+    found: list[Value] = []
+    taken = {"model", "file", "subst", "value", "waveform", "refdes"}  # these mean something for other parts
+
+    def add(key: str, label: str, default: str, unit: str, numeric: bool, target: dict[str, str]) -> None:
+        key = re.sub(r"\W", "_", key, flags=re.ASCII)
+        key = key if re.match(r"[A-Za-z_]", key) else f"_{key}"
+        while key.lower() in taken:
+            key += "_"
+        taken.add(key.lower())
+        used = "param" in target if before is None else tuple(sorted(target.items())) in before
+        found.append(Value(key, label, default, unit, numeric, target, used))
+
+    parts = sorted((sch.components[i] for i in choice.parts), key=lambda c: _natural(c.refdes))
+    for name, value in _parameters(choice, parts):
+        add(name, f"Parameter {name}", value, "", True, {"param": name.lower()})
+    for comp in parts:
+        sym = symbols.get(comp.symbol_id)
+        props = {**sym.default_props(), **comp.props}
+        numbers = [p for p in sym.props if not p.choices and _is_plain_number(props.get(p.key, ""), p.numeric)]
+        main = own_setting(props)
+        for p in numbers:
+            key = comp.refdes if p.key == main else f"{comp.refdes}_{p.key}"
+            add(key, f"{comp.refdes} {p.label[:1].lower()}{p.label[1:]}", props[p.key].strip(), p.unit, p.numeric,
+                {"part": comp.refdes, "key": p.key})
+    return found
+
+
+def _natural(text: str) -> list:
+    return [int(w) if w.isdecimal() else w for w in re.split(r"([0-9]+)", text)]
+
+
+def _is_plain_number(text: str, numeric: bool) -> bool:
+    """Also a length such as 3mm, whose property is not marked as a number."""
+    return "{" not in text and (is_number(text.strip()) or not numeric and bool(re.fullmatch(r"\s*[\d.]+\s*(mm|cm|um|µm|mil|in|m)\s*", text)))
+
+
+def _parameters(choice: Choice, parts: list[Component]) -> list[tuple[str, str]]:
+    """The .param values that are plain numbers and that the parts use, if only through another parameter or a model."""
+    text = collected(choice.sch, choice.symbols).directives
+    lines = split_panel(text)[0]
+    try:
+        known = Parameters(text)
+    except SimulationError:
+        return []  # make() says what is wrong
+    for source in [*(v for c in parts for v in c.props.values()), *(ln for ln in lines if ln.lower().startswith(".model"))]:
+        with suppress(ExpressionError):
+            known.text(source)
+    found: dict[str, tuple[str, str]] = {}
+    for line in lines:
+        if line.split()[0].lower() in WORDS:
+            for name, value in param_line(cards_of([line], 0)[0]).items():
+                typed = re.search(rf"(?<!\w){name}(?=\s*=)", line, re.IGNORECASE)
+                found[name] = (typed[0] if typed else name, value.strip())
+    return [pair for name, pair in found.items() if name in known.top.looked_up and _is_plain_number(pair[1], True)]
+
+
 def symbol_id(name: str) -> str:
     return re.sub(r"[^a-z0-9_\-]+", "_", name.lower()).strip("_-")
 
@@ -167,8 +246,8 @@ def symbol(name: str, pins: list[Terminal]) -> dict[str, Any]:
     return data
 
 
-def make(choice: Choice, name: str, pins: list[Terminal], folder: Path | None = None) -> dict[str, Any]:
-    """The block's symbol file. Raises SimulationError when the circuit cannot be used as a block by itself."""
+def make(choice: Choice, name: str, pins: list[Terminal], folder: Path | None = None, own: Iterable[Value] = ()) -> dict[str, Any]:
+    """The block's symbol file. ``own`` has the values that each placed copy can change. Raises SimulationError when the circuit cannot be used as a block by itself."""
     name = " ".join(name.split())
     if not symbol_id(name):
         raise SimulationError("Type a name for the block, with at least one letter or digit.")
@@ -191,7 +270,10 @@ def make(choice: Choice, name: str, pins: list[Terminal], folder: Path | None = 
     data["description"] = f"A block with {len(parts)} part{'s' * (len(parts) != 1)}: " + (
         ", ".join(parts[:12]) + (" and more" if len(parts) > 12 else "") + ".")
     data["netlist"] = {"type": TYPE, "spice": " ".join(["{refdes}", *(f"{{n{i}}}" for i in range(1, len(pins) + 1)), data["id"]]),
-                       "nets": inside, "schematic": fileio.to_document(sub, choice.symbols)}
+                       "nets": inside, "settings": {v.key: v.target for v in own},
+                       "schematic": fileio.to_document(sub, choice.symbols)}
+    data["props"] = [{"key": v.key, "label": v.label, "default": v.default, "unit": v.unit, "numeric": v.numeric, "show": True}
+                     for v in own]
     SymbolDef.from_dict(data, source=name)
     return data
 

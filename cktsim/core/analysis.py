@@ -14,7 +14,7 @@ from schemcap.core.netlist import GROUND, Circuit
 from schemcap.core.values import parse_value
 
 from ..library import standard_pins
-from .blocks import expand
+from .blocks import expand, is_block
 from .dc import operating_point
 from .dc import sweep as sweep_dc
 from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, part_type
@@ -242,7 +242,7 @@ def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | 
     ``with_params`` gives a netlist's circuit for other values of its parameters. A schematic's are worked out here.
     """
     if with_params is None:
-        drawn = expand(circuit)
+        drawn = circuit
         circuit = Parameters(drawn.directives).apply(drawn)
 
         def with_params(params: dict[str, float]) -> Circuit:
@@ -250,7 +250,7 @@ def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | 
 
     steps = parse_steps(circuit.directives)
     if not steps:
-        return _simulate(circuit, folder, progress)
+        return _simulate(expand(circuit), folder, progress)
     count = math.prod(len(s.values) for s in steps)
     runs = []
     for n, values in enumerate(product(*(s.values for s in steps))):
@@ -261,9 +261,13 @@ def simulate(circuit: Circuit, folder: Path | None = None, progress: Progress | 
             changes = list(zip(steps, values, strict=True))
             params = {s.target: v for s, v in changes if s.kind == "param"}
             changed = with_params(params) if params else circuit
-            for s, v in changes:
-                if s.kind == "part":
-                    changed = with_part(changed, s.target, v)
+            parts = [(s.target, v) for s, v in changes if s.kind == "part"]
+            on_blocks = [c for c in parts if is_block(changed, c[0])]  # a block's values, before its parts take its place
+            for target, v in on_blocks:
+                changed = with_part(changed, target, v)
+            changed = expand(changed)
+            for target, v in (c for c in parts if c not in on_blocks):
+                changed = with_part(changed, target, v)
             models = [(s.target, s.key, v) for s, v in changes if s.kind == "model"]
             part_done = (lambda done, n=n: progress((n + done) / count)) if progress else None
             runs.append((label, _simulate(changed, folder, part_done, models)))

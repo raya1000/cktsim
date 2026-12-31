@@ -2,7 +2,8 @@
 
 A block is a symbol whose ``netlist`` has the type "block", its own ``schematic`` as a
 saved file has it, and ``nets``: the names of the nodes inside that its pins connect to,
-in the order in which the SPICE line lists the pins. So one symbol file has everything,
+in the order in which the SPICE line lists the pins. ``settings`` says which part's value,
+or which parameter, each property of the symbol stands for. So one symbol file has everything,
 and a schematic that uses a block carries a copy, as it does of every symbol.
 
 The simulator never sees a block: :func:`expand` puts its parts in its place, with names
@@ -22,10 +23,13 @@ from schemcap.core.model import Schematic
 from schemcap.core.modes import part_type as symbol_type
 from schemcap.core.netlist import GROUND, Circuit, Element, build_circuit
 from schemcap.core.symbols import SymbolDef, SymbolLibrary
+from schemcap.core.values import parse_value
 from schemcap.core.writers import get_writer
 
 from .devices import part_type
 from .errors import SimulationError
+from .expressions import ExpressionError
+from .mega import meg
 from .parameters import Parameters
 from .spice_out import with_ideal_lines
 
@@ -52,10 +56,55 @@ def _inside(el: Element) -> tuple[Circuit, dict[str, str]]:
         raise SimulationError(f"{el.refdes}: the SPICE line of this block's symbol must list the {len(nets)} pins that the "
                               "block was made with. Make the block again, or correct the line in the symbol editor.")
     try:
+        circuit = _with_settings(circuit, el)
         circuit = Parameters(circuit.directives).apply(circuit)
     except SimulationError as exc:
         raise SimulationError(f"{el.refdes}: {exc}") from exc
     return circuit, {net: outside[pin] for net, pin in zip(nets, pins, strict=True)}
+
+
+def _with_settings(circuit: Circuit, el: Element) -> Circuit:
+    """The block's circuit with the values typed on this copy. An empty one leaves the block's own."""
+    settings = el.netlist.get("settings", {})
+    lost, unknown = sorted(settings.keys() - el.props.keys()), sorted(el.props.keys() - settings.keys())
+    if lost and unknown:
+        raise SimulationError(f"the property {unknown[0]} belongs to nothing in this block, which has a value called {lost[0]}. "
+                              "Give the property its old key in the symbol editor, or make the block again.")
+    elements = {e.refdes: e for e in circuit.elements}
+    lines = [circuit.directives]
+    for key, target in settings.items():
+        text = el.props.get(key, "").strip()
+        if not text:
+            continue
+        if "param" in target:
+            value = parse_value(meg(text))
+            if value is None:
+                raise SimulationError(f"{key} '{text}' is not a number.")
+            lines.append(f".param {target['param']}={value!r}")  # the last one counts
+        elif part := elements.get(target["part"]):
+            elements[part.refdes] = replace(part, props={**part.props, target["key"]: text})
+    return replace(circuit, elements=list(elements.values()), directives="\n".join(lines))
+
+
+def _numbers(circuit: Circuit) -> Circuit:
+    """For a netlist: the values typed on blocks as numbers, because a block's circuit is worked out with them."""
+    parameters = Parameters(circuit.directives)
+    try:
+        return replace(circuit, elements=[
+            replace(e, props=parameters.props(e.props)) if part_type(e) == TYPE else e for e in circuit.elements])
+    except ExpressionError as exc:
+        raise SimulationError(f"A value of a block: {exc}.") from exc
+
+
+def flat(circuit: Circuit) -> Circuit:
+    """As :func:`expand`, for a circuit whose parameters are not worked out yet."""
+    return expand(_numbers(circuit)) if has_blocks(circuit) else circuit
+
+
+def is_block(circuit: Circuit, target: str) -> bool:
+    """Whether a .step line's target, such as X1 or X1.R2, is a value of a block."""
+    names = {target.lower(), target.rpartition(".")[0].lower()}
+    return any(part_type(e) == TYPE and e.refdes.lower() in names for e in circuit.elements)
 
 
 def has_blocks(circuit: Circuit) -> bool:
@@ -110,7 +159,7 @@ def with_subcircuits(circuit: Circuit) -> Circuit:
         return circuit
     known: dict[str, str] = {}  # the text after a .subckt's name -> its name
     texts: list[str] = []
-    circuit = _with_calls(circuit, known, texts)
+    circuit = _with_calls(_numbers(circuit), known, texts)
     return replace(circuit, directives="\n".join([*texts, circuit.directives]))
 
 
@@ -153,3 +202,14 @@ def outdated(sch: Schematic, library: SymbolLibrary) -> dict[str, str]:
                 and symbol_type(library.get(sym.base_id)) == TYPE:
             found[comp.id] = sym.base_id
     return found
+
+
+def update_placed(sch: Schematic, library: SymbolLibrary) -> int:
+    """Change the placed blocks to their newest versions. Values that were typed on a copy stay. Returns how many changed."""
+    old = outdated(sch, library)
+    for cid, sid in old.items():
+        comp = sch.components[cid]
+        before, after = library.get(comp.symbol_id).default_props(), library.get(sid).default_props()
+        comp.props = {k: comp.props[k] if comp.props.get(k, before.get(k)) != before.get(k) else new for k, new in after.items()}
+        comp.symbol_id = sid
+    return len(old)
