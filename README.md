@@ -42,6 +42,8 @@ parts; set "Symbols for" to General to see them all. See the [user guide](docs/u
 To couple inductors, place **Inductor coupling (K)** from Passives and list the
 inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 
+**File > Import Design** adds a `.schx` design from the RF Filter Designer or the Diplexer to the open schematic.
+
 Capacitors and inductors can have ESR, ESL or Q: double-click the part. Blank means an ideal part.
 A `.globalq C 200 10Meg` or `.globalq L 50 10Meg` directive gives every capacitor or inductor a Q at one frequency.
 

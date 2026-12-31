@@ -31,6 +31,7 @@ from ..library import add_symbols
 from .attenuator import AttenuatorWizard
 from .blocks import Blocks
 from .common import ABOUT, APP_NAME, Progress
+from .design_import import DesignImport
 from .directives import Directives
 from .filters import FilterWizard
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
@@ -57,6 +58,8 @@ class SimulatorWindow(MainWindow):
         self.act_open_netlist = self._action("Open SPICE &Netlist…", self.open_netlist, "Ctrl+Shift+O",
                                              "Simulate a .cir file directly, in a window of its own")
         self.recent_menu.parentWidget().insertAction(self.recent_menu.menuAction(), self.act_open_netlist)
+        self.design_import = DesignImport(self)
+        self.recent_menu.parentWidget().insertAction(self.recent_menu.menuAction(), self.design_import.action)
         self.node_names = NodeNames(self.scene)
         self.act_node_names = self._action("&Node Names", self.show_node_names, "N",
                                            "Show the netlist's node names on the schematic", checkable=True)

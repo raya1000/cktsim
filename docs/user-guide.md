@@ -283,6 +283,26 @@ Press **S**, click on the schematic and choose **.globalq**. Choose capacitors o
 - To see the response, put an RF port on each end, set the ports' impedance to that of the source and the load, and add an `.ac` line.
 - One **Undo** removes the whole filter.
 
+## Import a filter or diplexer design
+
+The RF Filter Designer and the Diplexer save their designs as `.schx` files. To add one to the schematic that is open:
+
+1. Choose **File > Import Design** (Ctrl+I) and pick the file.
+2. The picture shows the design. **Include the RF ports** is ticked unless the schematic already has ports. Without them, the ends of the design are left open for you to wire.
+3. Click **Place on Schematic**. The design appears in a free place, selected. Drag it to where it belongs.
+
+- **To see a design on its own**, import it into a new schematic and press F9, or open the file with **File > Open**.
+- **Names** that the schematic already uses are changed: L1 to L5 become L6 to L10, for example. The window says which. Net labels get an ending such as `_2`, so that two designs are not connected by accident.
+- **Directives** come along in the Simulation panel. An `.ac`, `.tran` or `.dc` line stays out if the schematic has its own, so check that yours covers the design's frequencies.
+- One **Undo** removes the whole design.
+
+### Q in an imported design
+
+A design file can give Q in either of these ways. A design without Q is simulated with ideal parts.
+
+- **For each part:** `q` and `fq` beside `value` in the part's `props`, such as `"props": {"value": "67.8716n", "q": "100", "fq": "1G"}`. `fq` is the frequency of that Q; without it the part has the same Q at every frequency. `esr` and `esl` work as well. The values are text, and the symbols in the file need no change.
+- **For all of them:** the lines `.globalq L 100 1G` and `.globalq C 400 1G` in the file's `directives`. The import writes these into the design's own parts, so that they do not change the rest of the schematic.
+
 ## Make a part from a circuit
 
 A block is a circuit that you place as one part. An attenuator made of three resistors, for example, becomes a box with an input and an output.
