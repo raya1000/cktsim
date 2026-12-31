@@ -24,14 +24,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from schemcap.core.modes import part_type
-from schemcap.core.symbols import SymbolDef, is_builtin_file
+from schemcap.core.symbols import SymbolDef
 from schemcap.ui import userlib
 from schemcap.ui.palette import SID_ROLE
 from schemcap.ui.render import BACKGROUND, draw_symbol, symbol_bounds
 
 from ..core import block_maker
-from ..core.block_maker import SIDES, Choice, Terminal
-from ..core.blocks import TYPE, contents, outdated
+from ..core.block_maker import SIDES, Choice, Terminal, Value
+from ..core.blocks import TYPE, contents, update_placed
 from ..core.directives import SOURCES
 from ..core.errors import SimulationError
 from .common import APP_NAME
@@ -42,13 +42,15 @@ PREVIEW = 420, 190
 class BlockDialog(QDialog):
     """The block's name, and which nodes are its pins."""
 
-    def __init__(self, choice: Choice, name: str, folder: Path | None = None, parent=None):
+    def __init__(self, choice: Choice, name: str, folder: Path | None = None, parent=None, earlier: dict | None = None):
+        """``earlier`` is the netlist entry of the block that this one replaces: the same values are ticked."""
         super().__init__(parent)
         self.setWindowTitle("New Block from Schematic")
         self.choice = choice
         self.folder = folder
         self.data: dict | None = None
         self.terminals = block_maker.terminals(choice)
+        self.values = block_maker.values(choice, earlier)
 
         self.name = QLineEdit(name)
         self.name.setPlaceholderText("such as 10 dB pad")
@@ -76,6 +78,18 @@ class BlockDialog(QDialog):
             self.table.setItem(row, 1, QTableWidgetItem(t.name))
             self.table.setCellWidget(row, 2, side)
             self.table.setItem(row, 3, parts)
+        self.value_table = QTableWidget(len(self.values), 3)
+        self.value_table.setHorizontalHeaderLabels(["Value", "Name on the block", "Starts as"])
+        self.value_table.verticalHeader().hide()
+        self.value_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        for row, v in enumerate(self.values):
+            for column, text in enumerate((v.label, v.key, f"{v.default} {v.unit}".strip())):
+                item = QTableWidgetItem(text)
+                item.setFlags(Qt.ItemIsEnabled | (Qt.ItemIsUserCheckable if column == 0 else Qt.NoItemFlags))
+                self.value_table.setItem(row, column, item)
+            self.value_table.item(row, 0).setCheckState(Qt.Checked if v.used else Qt.Unchecked)
+        value_hint = QLabel("Tick the values that each placed copy can change. The others stay as they are in the circuit.")
+        value_hint.setWordWrap(True)
         hint = QLabel("Tick the nodes that become pins. Ground is shared with the schematic, so it needs no pin.")
         hint.setWordWrap(True)
         self.preview = QLabel()
@@ -96,10 +110,11 @@ class BlockDialog(QDialog):
         top.addRow("Block name", self.name)
         lay = QVBoxLayout(self)
         lay.addLayout(top)
-        for widget in (what, hint, self.table, self.preview, self.message, self.buttons):
+        for widget in (what, hint, self.table, value_hint, self.value_table, self.preview, self.message, self.buttons):
             lay.addWidget(widget)
         lay.setStretchFactor(self.table, 1)
-        self.resize(620, 600)
+        lay.setStretchFactor(self.value_table, 1)
+        self.resize(640, 720)
         self.name.textChanged.connect(self._update)
         self.table.itemChanged.connect(self._update)
         self._update()
@@ -119,6 +134,9 @@ class BlockDialog(QDialog):
         """The ticked nodes, as the user named them."""
         return [replace(t, name=self.table.item(row, 1).text().strip(), side=self.sides[row].currentData())
                 for row, t in enumerate(self.terminals) if self.table.item(row, 0).checkState() == Qt.Checked]
+
+    def own_values(self) -> list[Value]:
+        return [v for row, v in enumerate(self.values) if self.value_table.item(row, 0).checkState() == Qt.Checked]
 
     def _update(self, *_args) -> None:
         self.message.clear()
@@ -143,7 +161,7 @@ class BlockDialog(QDialog):
 
     def _create(self) -> None:
         try:
-            self.data = block_maker.make(self.choice, self.name.text(), self.pins(), self.folder)
+            self.data = block_maker.make(self.choice, self.name.text(), self.pins(), self.folder, self.own_values())
         except SimulationError as exc:
             self.message.setText(str(exc))
         else:
@@ -179,22 +197,28 @@ class Blocks:
             return None
         name = sch.title if choice.whole and sch.title != "Untitled" else ""
         folder = Path(window.doc.path).parent if window.doc.path else None
-        dialog = BlockDialog(choice, name, folder, window)
+        sid = self._free_id(block_maker.symbol_id(name))
+        old = self.library.get(sid) if sid in self.library else None
+        dialog = BlockDialog(choice, name, folder, window, old.netlist if old and part_type(old) == TYPE else None)
         while dialog.exec():
             if path := self._save(dialog.data):
                 return path
         return None
 
+    def _free_id(self, sid: str) -> str:
+        """The id for a block, which is another one when a part that is not a block has it, such as schemcap's attenuator."""
+        while sid in self.library and part_type(self.library.get(sid)) != TYPE:
+            sid += "_block"
+        return sid
+
     def _save(self, data: dict) -> Path | None:
         """Write the symbol file and list the block. Returns nothing when the user wants another name."""
-        window, sid = self.window, data["id"]
+        window, sid = self.window, self._free_id(data["id"])
+        data["netlist"]["spice"] = data["netlist"]["spice"].removesuffix(data["id"]) + sid
+        data["id"] = sid
         folder = userlib.default_symbol_dir()
         if sid in self.library:
             old, path = self.library.get(sid), self.library.paths.get(sid)
-            if part_type(old) != TYPE or (path and is_builtin_file(path)):
-                QMessageBox.warning(window, APP_NAME, f"There is already a symbol called {old.name} [{sid}] that is not a block. "
-                                                      "Give the block another name.")
-                return None
             if QMessageBox.question(window, APP_NAME, f"Replace the block {old.name}? Changes made to its symbol are lost.\n\n"
                                     "Blocks already placed stay as they are until you choose Library > Update Placed Blocks.",
                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
@@ -264,14 +288,7 @@ class Blocks:
     def update(self) -> int:
         window = self.window
         window.show_schematic()
-        old = outdated(window.doc.schematic, self.library)
-
-        def change(sch):
-            for cid, sid in old.items():
-                sch.components[cid].symbol_id = sid
-
-        if old:
-            window.doc.edit("Update blocks", change)
-        window.statusBar().showMessage(f"{len(old)} block{'s' * (len(old) != 1)} updated. Check that the wires still meet the pins."
-                                       if old else "Every placed block is the newest version.", 8000)
-        return len(old)
+        count = window.doc.edit("Update blocks", lambda sch: update_placed(sch, self.library))
+        window.statusBar().showMessage(f"{count} block{'s' * (count != 1)} updated. Check that the wires still meet the pins."
+                                       if count else "Every placed block is the newest version.", 8000)
+        return count

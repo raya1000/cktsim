@@ -17,7 +17,7 @@ from schemcap.ui.scene import PLACE
 
 from ..core.analysis import simulate
 from ..core.blocks import TYPE as BLOCK
-from ..core.blocks import expand, take_in_blocks, with_subcircuits
+from ..core.blocks import flat, take_in_blocks, with_subcircuits
 from ..core.devices import PARTS
 from ..core.directives import SYMBOL as DIRECTIVE
 from ..core.directives import collected, line_of, placed, problem
@@ -215,7 +215,7 @@ class SimulatorWindow(MainWindow):
             i: replace(c, props=meg_props(c.props)) for i, c in drawn.components.items()})
         try:
             circuit = build_circuit(self.doc.schematic, self.library)
-            circuit = with_subcircuits(with_ideal_lines(circuit)) if writer_id == "spice" else expand(circuit)
+            circuit = with_subcircuits(with_ideal_lines(circuit)) if writer_id == "spice" else flat(circuit)
             return get_writer(writer_id).write(circuit)
         except (TemplateError, SimulationError) as exc:
             QMessageBox.critical(self, APP_NAME, f"Netlist error: {exc}")

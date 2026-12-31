@@ -14,9 +14,9 @@ from schemcap.core.writers import get_writer
 from schemcap.ui import userlib
 
 from cktsim.core.analysis import simulate
-from cktsim.core.block_maker import choose, make, symbol, terminals
-from cktsim.core.blocks import expand, with_subcircuits
-from cktsim.core.directives import collected
+from cktsim.core.block_maker import choose, make, symbol, terminals, values
+from cktsim.core.blocks import expand, update_placed, with_subcircuits
+from cktsim.core.directives import collected, names_in
 from cktsim.core.errors import SimulationError
 from cktsim.core.spice import read_netlist
 from cktsim.library import add_symbols
@@ -397,18 +397,15 @@ def test_open_asks_which_block(window, monkeypatch):
     assert window.blocks.open() and window.doc.schematic.title == "Two"
 
 
-def test_a_block_cannot_replace_another_kind_of_part(window, monkeypatch):
-    window.doc.replace(pi_pad(window.library).sch)
-    said, names = [], iter(["Resistor", "Pad"])
-
-    def run(dialog):
-        dialog.name.setText(next(names))
-        dialog.create.click()
-        return dialog.result()
-    monkeypatch.setattr(BlockDialog, "exec", run)
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: said.append(a[2]))
-    assert window.blocks.new().name == "pad.json"
-    assert len(said) == 1 and "not a block" in said[0]
+def test_a_block_named_like_another_part_leaves_it_alone(window, monkeypatch):
+    before = window.library.get("resistor")
+    for _again in range(2):
+        window.doc.replace(pi_pad(window.library).sch)
+        accept(monkeypatch, name="Resistor")
+        assert window.blocks.new().name == "resistor_block.json"
+    made = window.library.get("resistor_block")
+    assert made.name == "Resistor" and made.netlist["spice"] == "{refdes} {n1} {n2} resistor_block"
+    assert window.library.get("resistor").to_dict() == before.to_dict()
 
 
 def test_dialog_ticks_names_and_reports(window, qtbot):
@@ -435,6 +432,12 @@ def test_example(lib):
     assert 20 * np.log10(abs(s[:, 1, 0])) == pytest.approx(-20, abs=2e-3)
 
 
+def test_example_with_values(lib):
+    sch, _ = fileio.load("examples/attenuator_values.schx", lib)
+    s = simulate(build_circuit(collected(sch, lib), lib)).s.values
+    assert decibels(s) == pytest.approx(-9, abs=1e-6) and abs(s[0, 0, 0]) < 1e-9
+
+
 def test_opening_a_schematic_with_a_new_block_asks_nothing(window, monkeypatch, tmp_path):
     said = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: said.append(a[2]))
@@ -449,3 +452,165 @@ def test_contents_need_no_other_library(lib):
     data = add_block(lib, pi_pad(lib))
     sch, symbols = contents(data["netlist"])
     assert isinstance(symbols, SymbolLibrary) and len(symbols) < 5 and len(sch.wires) >= 4
+
+
+# -- values of each copy --------------------------------------------------------------
+PI = """.param dB=10 Z0=50
+.param K={pow(10, dB/20)}
+.param unused=3"""
+
+
+def pad_by_formula(lib):
+    s = pi_pad(lib)
+    s.sch.directives = PI
+    for comp in s.sch.components.values():
+        if comp.refdes in ("R1", "R2"):
+            comp.props["value"] = "{Z0*(K+1)/(K-1)}"
+        elif comp.refdes == "R3":
+            comp.props["value"] = "{Z0*(K*K-1)/(2*K)}"
+    return s
+
+
+def add_with_values(lib, sheet, *keys, name="Pad"):
+    choice = choose(sheet.sch, lib)
+    data = make(choice, name, pinned(choice), own=[v for v in values(choice) if v.key in keys])
+    lib.add(SymbolDef.from_dict(json.loads(json.dumps(data))))
+    return data
+
+
+def blocks_of(sheet):
+    return [c for c in sheet.sch.components.values() if c.refdes.startswith("X")]
+
+
+def decibels(s):
+    return 20 * np.log10(abs(s[0, 1, 0]))
+
+
+def test_values_that_are_offered(lib):
+    choice = choose(pad_by_formula(lib).sch, lib)
+    assert [(v.key, v.default, v.used) for v in values(choice)] == [("dB", "10", True), ("Z0", "50", True)]
+    plain = values(choose(pi_pad(lib).sch, lib))
+    assert [(v.key, v.default, v.unit, v.used) for v in plain][2] == ("R3", str(SERIES), "Ω", False) and len(plain) == 3
+    s = Sheet(lib)
+    s.put("tline", 0, 0)
+    s.put("inductor", 300, 0, value="2M", ic="")
+    keys = [v.key for v in values(choose(s.sch, lib))]
+    assert "TL1_z0" in keys and "L1" in keys and "L1_ic" not in keys
+
+
+def test_each_copy_has_its_own_values(lib):
+    add_with_values(lib, pad_by_formula(lib), "dB")
+    top = between_ports(lib, "pad", 2, AC + "\n.param loss=4")
+    assert decibels(s_parameters(top)) == pytest.approx(-20, abs=1e-6)
+    first, second = blocks_of(top)
+    first.props["dB"], second.props["dB"] = "3", "{loss/2}"
+    assert decibels(s_parameters(top)) == pytest.approx(-5, abs=1e-6)
+    second.props["dB"] = ""  # the block's own
+    assert decibels(s_parameters(top)) == pytest.approx(-13, abs=1e-6)
+    second.props["dB"] = "abc"
+    with pytest.raises(SimulationError, match="X2: dB 'abc' is not a number"):
+        s_parameters(top)
+
+
+def test_parts_values_and_mega(lib):
+    add_with_values(lib, pi_pad(lib), "R1", "R3")
+    top = between_ports(lib, "pad")
+    block, = blocks_of(top)
+    block.props.update(R1="1M", R3="1m")
+    found = {e.refdes: e.props["value"] for e in expand(build_circuit(top.sch, lib)).elements if ":" in e.refdes}
+    assert found == {"X1:R1": "1Meg", "X1:R2": str(SHUNT), "X1:R3": "1m"}
+
+
+@pytest.mark.parametrize("line, value", [(".step X1.dB list 3 6", "3"), (".step X1 list 3 6", "3"),
+                                         (".step param loss list 3 6", "{loss}")])
+def test_step_a_value_of_a_block(lib, line, value):
+    add_with_values(lib, pad_by_formula(lib), "dB")
+    top = between_ports(lib, "pad", 1, f"{AC}\n{line}")
+    blocks_of(top)[0].props["dB"] = value
+    runs = simulate(build_circuit(top.sch, lib)).runs
+    assert [decibels(r.s.values) for _label, r in runs] == pytest.approx([-3, -6], abs=1e-6)
+
+
+def test_step_a_part_inside_and_a_value_together(lib):
+    add_with_values(lib, pi_pad(lib), "R3")
+    top = between_ports(lib, "pad", 1, f"{AC}\n.step X1.R3 list 1 100\n.step X1:R1 list 50 500")
+    runs = simulate(build_circuit(top.sch, lib)).runs
+    assert len({round(decibels(r.s.values), 6) for _label, r in runs}) == 4
+
+
+def test_values_through_a_block_in_a_block(lib):
+    add_with_values(lib, pad_by_formula(lib), "dB")
+    outer = Sheet(lib, ".param total=8")
+    for i in range(2):
+        outer.across(outer.put("pad", 300 * i, 0, dB="{total/2}"), f"n{i}", f"n{i + 1}")
+    choice = choose(outer.sch, lib)
+    data = make(choice, "Double", [t for t in terminals(choice) if t.net != "n1"], own=values(choice))
+    assert [p["key"] for p in data["props"]] == ["total"]
+    lib.add(SymbolDef.from_dict(data))
+    top = between_ports(lib, "double")
+    blocks_of(top)[0].props["total"] = "14"
+    assert decibels(s_parameters(top)) == pytest.approx(-14, abs=1e-6)
+
+
+@ngspice.needs_ngspice
+def test_exported_with_the_values_of_each_copy(lib, tmp_path):
+    add_with_values(lib, pad_by_formula(lib), "dB")
+    top = Sheet(lib, ".param loss=6\n.ac lin 3 1k 3k")
+    top.across(top.put("vsin", -300, 0, ac="1"), "a", "0")
+    for i, value in enumerate(("3", "{loss}", "3")):
+        top.across(top.put("pad", 300 * i, 0, dB=value), "abcd"[i], "abcd"[i + 1])
+    top.across(top.put("resistor", 1200, 0, value="50"), "d", "0")
+    called = with_subcircuits(build_circuit(top.sch, lib))
+    text = get_writer("spice").write(called)
+    assert text.count(".subckt") == 2 and "X3 c d pad\n" in text and "X2 b c pad_2\n" in text
+    _f, theirs = ngspice.ac(called, tmp_path)
+    assert abs(theirs["d"]) == pytest.approx(10 ** (-12 / 20), rel=1e-5)
+    assert simulate(build_circuit(top.sch, lib)).ac.voltages["d"] == pytest.approx(theirs["d"], rel=1e-5)
+
+
+def test_updating_keeps_what_was_typed(lib):
+    add_with_values(lib, pi_pad(lib), "R1", "R3")
+    top = between_ports(lib, "pad")
+    block, = blocks_of(top)
+    block.props["R1"] = "75"
+    old = lib.keep_copy(lib.get("pad").to_dict())
+    changed = pi_pad(lib)
+    next(c for c in changed.sch.components.values() if c.refdes == "R3").props["value"] = "1"
+    add_with_values(lib, changed, "R1", "R2", "R3")
+    block.symbol_id = old
+    assert update_placed(top.sch, lib) == 1 and update_placed(top.sch, lib) == 0
+    assert block.props == {"R1": "75", "R2": str(SHUNT), "R3": "1"}
+
+
+def test_a_property_that_lost_its_value(lib):
+    data = add_with_values(lib, pi_pad(lib), "R3")
+    data["props"][0]["key"] = "Rx"
+    lib.add(SymbolDef.from_dict(data))
+    with pytest.raises(SimulationError, match="X1: the property Rx .* called R3"):
+        s_parameters(between_ports(lib, "pad"))
+
+
+def test_window_ticks_values_and_remembers_them(window, monkeypatch):
+    window.doc.replace(pi_pad(window.library).sch)
+
+    def tick(dialog):
+        dialog.name.setText("Pad")
+        dialog.value_table.item(2, 0).setCheckState(Qt.Checked)
+        dialog.create.click()
+        return dialog.result()
+    monkeypatch.setattr(BlockDialog, "exec", tick)
+    window.blocks.new()
+    top = between_ports(window.library, "pad", 1, f"{AC}\n.param Rs=71.151")
+    window.doc.replace(top.sch)
+    blocks_of(top)[0].props["R3"] = "{Rs}"
+    assert window.run_checks() == [] and window.simulate()
+    assert "R3 1 2 71.151" in window._netlist_text("spice") or "R3 2 1 71.151" in window._netlist_text("spice")
+    assert '"71.151"' in window._netlist_text("json")
+    assert "X1" in names_in(window.doc.schematic, window.library)["parts"]  # for .step X1
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **k: (a[3][0], True))
+    window.scene.clearSelection()
+    window.blocks.open()
+    seen = []
+    monkeypatch.setattr(BlockDialog, "exec", lambda d: seen.append([v.key for v in d.own_values()]) or 0)
+    window.blocks.new()
+    assert seen == [["R3"]]

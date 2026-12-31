@@ -69,8 +69,8 @@ Netlists and model files keep the SPICE meaning, where `M` is milli.
 `.param Ra=1k` names a value, and `{Ra}` or `{2*Ra}` uses it as a part's value.
 
 **Blocks.** Draw a circuit, such as an attenuator, and choose **Library > New
-Block from Schematic** to make it a part that can be placed again and again.
-Try `examples/pi_attenuator.schx`.
+Block from Schematic** to make it a part that can be placed again and again,
+each copy with its own values. Try `examples/attenuator_values.schx`.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.

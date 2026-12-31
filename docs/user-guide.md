@@ -223,23 +223,44 @@ A block is a circuit that you place as one part. An attenuator made of three res
 1. Draw the circuit. Put a net label, such as `IN`, on each node that will be a pin, or let a wire stick out there. RF ports and directives can stay on the drawing: they are left out of the block, and a node with a port becomes a pin.
 2. To use only some of the parts, select them. With nothing selected, the block gets the whole schematic.
 3. Choose **Library > New Block from Schematic** (Ctrl+B). Type a name, and check which nodes are ticked as pins, their names, and the side each one goes on.
-4. Press **Create Block**. The block is now under **Blocks** in the Symbols list. Place it like any other part.
+4. Under **Value**, tick the numbers that each placed copy can change, such as R1.
+5. Press **Create Block**. The block is now under **Blocks** in the Symbols list. Place it like any other part.
 
 Try `examples/pi_attenuator.schx`, which has the same 10 dB attenuator twice.
 
 - **Ground is shared.** A ground symbol in the block is the ground of the whole schematic, so it needs no pin. Other labels inside a block have no connection to the same names outside.
 - **Names:** R1 inside X2 is `X2:R1` in results and in lines such as `.step X2:R1 list 50 100`. Its node MID is `X2:MID`.
 - **Blocks can contain blocks.**
-- **A block is complete in itself.** It keeps the `.param` lines of the schematic it was made from, and the models its parts use. Values cannot be changed from outside, except with `.step`.
+- **A block is complete in itself.** It keeps the `.param` lines of the schematic it was made from, and the models its parts use.
 - **A saved schematic holds its blocks**, so you can send it to someone who does not have them. The blocks themselves are files in your symbol folder: **Library > Open Symbol Folder**.
 - **The look:** choose **Library > Edit Symbol** to redraw the box or move its pins. Leave the SPICE tab as it is, because it says which pin is which node.
 - **An exported SPICE netlist** has a `.subckt` for each block.
 
-To change a block's circuit:
+### Give each copy its own values
+
+The values that you ticked are properties of the block. Double-click a placed copy to change them, as you would a resistor's. They start as they were in the circuit, and an empty one goes back to that.
+
+A parameter can set several parts at once. `examples/attenuator_values.schx` has an attenuator block with these lines, and the property **dB** on each copy:
+
+| In the block's circuit | What to type |
+| --- | --- |
+| A directive | `.param dB=10 Z0=50` |
+| A directive | `.param K={pow(10, dB/20)}` |
+| R1 and R2 | `{Z0*(K+1)/(K-1)}` |
+| R3 | `{Z0*(K*K-1)/(2*K)}` |
+
+- Parameters that the parts use are ticked for you. Values that are worked out from others, such as `K`, are not offered, because they follow.
+- A copy's value can be an expression with the schematic's own parameters, such as `{loss/2}`.
+- `.step X1.dB list 3 6 10` changes a value of X1.
+- In an exported SPICE netlist these values are numbers, and copies with different values get a `.subckt` each. A `.step` line in that file cannot change them.
+- A block made with version 0.20 has no such values. Make it again to tick some.
+
+### Change a block's circuit
+
 
 1. Choose **Library > Open Block's Circuit**. It opens a copy, in the place of the schematic you have open.
-2. Edit it, and choose **New Block from Schematic** again with the same name. This also draws the box anew.
-3. Blocks already placed keep the earlier circuit. Open the schematic that has them and choose **Library > Update Placed Blocks**. If pins have moved, reconnect the wires.
+2. Edit it, and choose **New Block from Schematic** again with the same name. The same values are ticked as before. This also draws the box anew.
+3. Blocks already placed keep the earlier circuit. Open the schematic that has them and choose **Library > Update Placed Blocks**. Values you typed on a copy stay. If pins have moved, reconnect the wires.
 
 ## Microstrip and stripline
 
