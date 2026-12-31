@@ -216,6 +216,23 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 
 - **Your own symbols:** a copy of a built-in part, made from the **Library** menu, simulates as that part. For another symbol, open the symbol editor's SPICE tab and type a part such as `resistor` under **Simulate as**. The pins must have the same numbers as that part's.
 
+## Loss in capacitors and inductors
+
+Double-click a capacitor or an inductor to give it series resistance, series inductance or Q. All of these are blank at first, which makes an ideal part.
+
+| Setting | What it does |
+| --- | --- |
+| Series resistance ESR | A resistance in series. Blank is 0. |
+| Series inductance ESL | An inductance in series. Blank is 0. In an inductor it adds to the value, and an **Inductor coupling (K)** does not couple it. |
+| Q, in the place of ESR | The reactance of the part's value divided by its series resistance. Type ESR or Q, not both. |
+| Frequency of that Q | The frequency where the Q holds. |
+
+- **With a frequency**, Q is turned into one fixed resistance, as if you had typed it as ESR. For an inductor of 10u with a Q of 50 at 1M it is 1.26 Ω. An inductor also has this resistance at DC.
+- **Without a frequency**, the part has the same Q at every frequency in AC analysis. Transient analysis and the operating point then leave the loss out, and so does an exported SPICE netlist.
+- `.step C1.esr list 0 10m 100m` compares values. The other settings are `C1.esl`, `C1.q` and `C1.fq`.
+- Capacitors and inductors in schematics from earlier versions get these settings when you open the schematic. In a block, make the block again.
+- In a netlist, write `Rser=` and `Lser=` after a capacitor's value, or `Rser=` after an inductor's, as in LTspice. An exported netlist has separate resistors and inductors instead, which every SPICE reads.
+
 ## Design an attenuator
 
 1. Choose **Tools > Attenuator Wizard**.

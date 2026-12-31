@@ -532,10 +532,13 @@ class _Reader:
         self.add(w, at, "resistor", nodes, value=ohms)
 
     def part_c(self, w: _Words, at: Instance) -> None:
-        self.add(w, at, "capacitor", w.nodes(2), value=self._value(w, "c") * w.count(), ic=w.take("ic"))
+        nodes, farads, many = w.nodes(2), self._value(w, "c"), w.count()
+        self.add(w, at, "capacitor", nodes, value=farads * many, ic=w.take("ic"),
+                 esr=w.take("rser", 0.0) / many, esl=w.take("lser", 0.0) / many)
 
     def part_l(self, w: _Words, at: Instance) -> None:
-        self.add(w, at, "inductor", w.nodes(2), value=self._value(w, "l") / w.count(), ic=w.take("ic"))
+        nodes, henries, many = w.nodes(2), self._value(w, "l"), w.count()
+        self.add(w, at, "inductor", nodes, value=henries / many, ic=w.take("ic"), esr=w.take("rser", 0.0) / many)
 
     def part_k(self, w: _Words, at: Instance) -> None:
         if "k" in w.pairs:

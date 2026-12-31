@@ -17,7 +17,7 @@ from ..library import standard_pins
 from .blocks import expand, is_block
 from .dc import operating_point
 from .dc import sweep as sweep_dc
-from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, part_type
+from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, parasitics, part_type
 from .errors import Cancelled, SimulationError
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
@@ -396,6 +396,10 @@ def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | Non
         if ignored:
             notes.append(f"The initial values of {', '.join(ignored)} were not used. Add uic to the end of the .tran line "
                          "to start from them.")
+    lossless = [e.refdes for e in circuit.elements if e.props.get("q", "").strip() and parasitics(e).loss]
+    if lossless:
+        notes.append(f"{', '.join(lossless)}: transient analysis leaves out the loss of a Q that has no frequency. "
+                     "Type the frequency where the Q holds to include it.")
     joins = [p.refdes for p in system.planar if p.join]
     if len(joins) < len(system.planar):
         notes.append(f"{', '.join(p.refdes for p in system.planar if not p.join)}: transient analysis leaves out the loss of "

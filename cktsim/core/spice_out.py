@@ -1,23 +1,59 @@
-"""What an exported SPICE netlist has in the place of microstrip and stripline parts, which SPICE does not know."""
+"""What an exported SPICE netlist has in the place of parts that SPICE does not know: microstrip, stripline, and L and C with loss."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 from types import SimpleNamespace
 
 from schemcap.core.netlist import Circuit
+from schemcap.core.values import parse_value
 
 from . import junctions
-from .devices import SUBSTRATES, junction_shapes, length, part_type, planar_line, radial_stub
+from .devices import SUBSTRATES, junction_shapes, length, parasitics, part_type, planar_line, radial_stub
 from .errors import SimulationError
-from .parameters import Parameters
+from .parameters import BRACES, Parameters
 from .planar import LIGHT
 
 SINGLE = ("microstrip", "mline", "sline")
 JOINS = {"mbend": 2, "mmbend": 2, "mtee": 3, "mcross": 4}  # with their number of pins
 JUNCTIONS = ("mopen", "mgap", "mstep", "mrstub", *JOINS)
-WRITTEN = (*SINGLE, *SUBSTRATES, *JUNCTIONS)
+PLANAR = (*SINGLE, *SUBSTRATES, *JUNCTIONS)
+REACTIVE = ("capacitor", "capacitor_pol", "inductor")
+
+
+def _written(el) -> bool:
+    """Whether the part needs other lines than its symbol has."""
+    return part_type(el) in PLANAR or part_type(el) in REACTIVE and any(el.props.get(k, "").strip() for k in ("esr", "esl", "q"))
+
+
+def _term(text: str) -> str:
+    """A setting as part of an expression."""
+    text = text.strip()
+    return "(" + BRACES.sub(lambda m: f"({m.group()[1:-1]})", text) + ")" if "{" in text else repr(parse_value(text))
+
+
+def _with_parasitics(el, known) -> str:
+    """The part, then its resistance and inductance in series. Expressions stay, so that the netlist's parameters still work."""
+    extra = parasitics(known)
+    inductor, notes, series = part_type(el) == "inductor", [], []
+    if extra.loss:
+        notes = ["* {refdes}: SPICE has no loss with the same Q at every frequency, so it is left out."]
+    elif el.props.get("q", "").strip():
+        terms = [el.props[k] for k in ("fq", "value", "q")]
+        fq, value, q = map(_term, terms)
+        ohms = f"6.283185307179586*{fq}*{value}/{q}" if inductor else f"1/(6.283185307179586*{fq}*{value}*{q})"
+        series.append(("R{refdes}_esr", f"{{{ohms}}}" if any("{" in t for t in terms) else f"{extra.ohms:.9g}"))
+    elif extra.ohms or "{" in el.props.get("esr", ""):
+        series.append(("R{refdes}_esr", "{esr}"))
+    if extra.henries or "{" in el.props.get("esl", ""):
+        series.append(("L{refdes}_esl", "{esl}"))
+    inner = [f"{{refdes}}_{n}" for n in range(1, len(series) + 1)]
+    ends = ["{n1}", *inner, "{n2}"]
+    lines = ["{refdes} " + f"{ends[0]} {ends[1]} " + "{value}[ IC={ic}]"]
+    lines += [f"{name} {a} {b} {value}" for (name, value), (a, b) in zip(series, pairwise(ends[1:]), strict=True)]
+    return "\n".join(notes + lines)
 
 
 def _junction(el, place) -> str:
@@ -44,8 +80,11 @@ def _junction(el, place) -> str:
 
 
 def with_ideal_lines(circuit: Circuit) -> Circuit:
-    """Single lines become ideal ones with the same impedance and delay at low frequency, and microstrip junctions simple parts."""
-    if not any(part_type(e) in WRITTEN for e in circuit.elements):
+    """Single lines become ideal ones with the same impedance and delay at low frequency, and microstrip junctions simple parts.
+
+    Capacitors and inductors with ESR, ESL or Q become parts in series.
+    """
+    if not any(map(_written, circuit.elements)):
         return circuit
     try:
         known = {e.refdes: e for e in Parameters(circuit.directives).apply(circuit).elements}
@@ -57,6 +96,8 @@ def with_ideal_lines(circuit: Circuit) -> Circuit:
         if part_type(el) in SUBSTRATES:
             return "* {refdes}: a substrate. The parts that name it are worked out."
         try:
+            if part_type(el) in REACTIVE:
+                return _with_parasitics(el, known[el.refdes])
             if part_type(el) in JUNCTIONS:
                 return _junction(known[el.refdes], place)
             line = planar_line(known[el.refdes], place)
@@ -69,5 +110,5 @@ def with_ideal_lines(circuit: Circuit) -> Circuit:
                 + f"{{refdes}} {{n1}} 0 {{n2}} 0 Z0={mode.z:.6g} TD={delay:.6g}")
 
     return replace(circuit, elements=[
-        replace(e, netlist={**e.netlist, "spice": template(e)}) if part_type(e) in WRITTEN else e
+        replace(e, netlist={**e.netlist, "spice": template(e)}) if _written(e) else e
         for e in circuit.elements])
