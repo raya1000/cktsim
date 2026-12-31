@@ -6,7 +6,16 @@ from itertools import product
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QFrame, QLabel, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QFrame,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+)
 from schemcap.core.document import Document
 from schemcap.core.geometry import snap_point
 from schemcap.core.model import Schematic
@@ -14,11 +23,28 @@ from schemcap.ui.render import BACKGROUND
 from schemcap.ui.scene import SELECT, SchematicScene
 
 from ..core.drawing import add_drawing
+from ..core.standard_values import EXACT, FIVE_PERCENT, ONE_PERCENT, TWO_PERCENT
 from .common import drawn_areas
 
+VALUES = ((EXACT, "Exact"), (ONE_PERCENT, "Standard 1% (E96)"), (TWO_PERCENT, "Standard 2% (E48)"),
+          (FIVE_PERCENT, "Standard 5% (E24)"))
 SCALES = 0.8, 1.6  # of the picture: a circuit too long for the smallest one can be scrolled
 MARGIN = 15  # kept free around the placed parts
 SEARCH = range(-1500, 1501, 50)
+
+
+def choice(options) -> QComboBox:
+    """A list to choose from, made of (key, text) pairs."""
+    box = QComboBox()
+    for key, text in options:
+        box.addItem(text, key)
+    return box
+
+
+def choice_of_values() -> QComboBox:
+    box = choice(VALUES)
+    box.setToolTip("Standard values are the nearest ones that are sold with this tolerance")
+    return box
 
 
 class WizardDialog(QDialog):
