@@ -9,21 +9,18 @@ from schemcap.core.netlist import build_circuit, extract
 
 from cktsim.core.analysis import simulate
 from cktsim.core.attenuator import (
-    EXACT,
-    FIVE_PERCENT,
     INPUT,
-    ONE_PERCENT,
     OUTPUT,
     PI,
     L,
     T,
     design,
     drawn,
-    nearest,
     read_db,
     read_impedance,
 )
 from cktsim.core.errors import SimulationError
+from cktsim.core.standard_values import EXACT, FIVE_PERCENT, ONE_PERCENT, STANDARD, TWO_PERCENT, nearest
 from cktsim.ui.attenuator import AttenuatorDialog
 from cktsim.ui.common import drawn_areas
 from cktsim.ui.main_window import SimulatorWindow
@@ -41,7 +38,7 @@ def test_values_from_published_tables():
 
 @pytest.mark.parametrize("topology, matched", [(PI, INPUT), (T, INPUT), (L, INPUT), (L, OUTPUT)])
 @pytest.mark.parametrize("db, z", [(0.1, 50), (3, 75), (20, 600), (100, 50)])
-@pytest.mark.parametrize("values", [EXACT, ONE_PERCENT, FIVE_PERCENT])
+@pytest.mark.parametrize("values", [EXACT, ONE_PERCENT, TWO_PERCENT, FIVE_PERCENT])
 def test_simulated_drawing_has_the_attenuation_and_match(lib, topology, matched, db, z, values):
     found = design(db, z, topology, matched, values)
     sch = drawn(found, lib, Schematic())
@@ -67,6 +64,10 @@ def test_simulated_drawing_has_the_attenuation_and_match(lib, topology, matched,
 
 
 def test_standard_values():
+    assert STANDARD[TWO_PERCENT] == [
+        1.00, 1.05, 1.10, 1.15, 1.21, 1.27, 1.33, 1.40, 1.47, 1.54, 1.62, 1.69, 1.78, 1.87, 1.96, 2.05,
+        2.15, 2.26, 2.37, 2.49, 2.61, 2.74, 2.87, 3.01, 3.16, 3.32, 3.48, 3.65, 3.83, 4.02, 4.22, 4.42,
+        4.64, 4.87, 5.11, 5.36, 5.62, 5.90, 6.19, 6.49, 6.81, 7.15, 7.50, 7.87, 8.25, 8.66, 9.09, 9.53]
     assert [nearest(r, ONE_PERCENT) for r in (96.2475, 71.1512, 25.9747, 9.9, 99.5, 1234)] == pytest.approx(
         [95.3, 71.5, 26.1, 10, 100, 1240])
     assert [nearest(r, FIVE_PERCENT) for r in (96.2475, 71.1512, 25.9747, 0.034, 1e6)] == pytest.approx([100, 68, 27, 0.033, 1e6])
@@ -108,6 +109,8 @@ def test_dialog(window, qtbot):
     assert parts() == [("R2", "100"), ("R3", "68"), ("R4", "100")]
     assert "9.629 dB" in dialog.message.text()
     dialog.values.setCurrentIndex(dialog.values.findData(ONE_PERCENT))
+    assert parts() == [("R2", "95.3"), ("R3", "71.5"), ("R4", "95.3")]
+    dialog.values.setCurrentIndex(dialog.values.findData(TWO_PERCENT))
     assert parts() == [("R2", "95.3"), ("R3", "71.5"), ("R4", "95.3")]
     dialog.db.setText("-3")
     assert dialog.drawing is None and not dialog.place.isEnabled() and "positive" in dialog.message.text()

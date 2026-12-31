@@ -220,13 +220,13 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 
 1. Choose **Tools > Attenuator Wizard**.
 2. Type the attenuation in dB and the impedance, and choose the topology: **Pi**, **T** or **L**. The picture shows the resistors and their values.
-3. Under **Resistor values**, choose **Exact**, **Standard 1%** or **Standard 5%**.
+3. Under **Resistor values**, choose **Exact**, **Standard 1%**, **Standard 2%** or **Standard 5%**.
 4. Click **Place on Schematic**. The resistors, their wires and grounds appear in a free place, selected. Drag them to where they belong, and wire the two ends.
 
 - The input is on the left and the output on the right.
 - **Pi and T** have the impedance on both sides.
 - **L** has only two resistors, so it can have the impedance on one side only. Choose which under **Matched side**. The attenuation is right when the source and the load both have the impedance, and the wizard says what the other side looks like.
-- **Standard values** are the nearest ones in the E96 series (1%) or the E24 series (5%). The wizard shows the attenuation and the impedances that they give, which differ a little from what you typed. The tolerance of real resistors comes on top of that.
+- **Standard values** are the nearest ones in the E96 series (1%), the E48 series (2%) or the E24 series (5%). The wizard shows the attenuation and the impedances that they give, which differ a little from what you typed. The tolerance of real resistors comes on top of that.
 - One **Undo** removes the whole attenuator.
 - To use it as a single part, leave it selected and make a block from it, as described next.
 
@@ -235,8 +235,9 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 1. Choose **Tools > Filter Wizard**.
 2. Choose the **Response** (lowpass, highpass, bandpass or bandstop) and the **Type** (Butterworth or Chebyshev). For Chebyshev, type the ripple in dB.
 3. Type the cutoff frequency, or the lower and upper frequency of a bandpass or bandstop filter. `10M` and `10 MHz` are the same. A small `m` is milli.
-4. Type the impedance and choose the order, from 1 to 10, and the topology. The picture shows the parts and their values.
-5. Click **Place on Schematic**. The filter appears in a free place, selected. Drag it to where it belongs, and wire the two ends.
+4. Type the impedance and choose the order, from 1 to 10, and the topology.
+5. Under **Part values**, choose **Exact**, **Standard 1%** (E96), **Standard 2%** (E48) or **Standard 5%** (E24). The picture shows the parts and their values.
+6. Click **Place on Schematic**. The filter appears in a free place, selected. Drag it to where it belongs, and wire the two ends.
 
 - The input is on the left and the output on the right.
 - **Pi** starts with a branch to ground, and **T** with one in series. Both have the same response.
@@ -244,7 +245,8 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 - **The frequencies you type** are where a Butterworth filter has lost 3 dB, and where the ripple of a Chebyshev filter ends. The wizard also says where the Chebyshev filter has lost 3 dB.
 - **Chebyshev filters of even order** need a load that differs from the source. The wizard says which. Choose an odd order for the same impedance on both sides.
 - **The center** of a bandpass or bandstop filter is the geometric mean of the two frequencies, so 9 MHz and 11 MHz have their center at 9.95 MHz.
-- The values are exact and the parts have no loss. Real parts have both a tolerance and loss, which matter most in narrow filters.
+- **Standard values** are the nearest ones in the series, for both the inductors and the capacitors. The wizard shows where the loss is 3 dB with them, and the most loss in the passband that you typed. A narrow bandpass or bandstop filter can end up far off, and the wizard says so.
+- The response shown is that of parts without tolerance or loss. Real parts have both, which matters most in narrow filters.
 - To see the response, put an RF port on each end, set the ports' impedance to that of the source and the load, and add an `.ac` line.
 - One **Undo** removes the whole filter.
 
