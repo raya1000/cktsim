@@ -218,7 +218,7 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 
 ## Design an attenuator
 
-1. Choose **Place > Attenuator Wizard**.
+1. Choose **Tools > Attenuator Wizard**.
 2. Type the attenuation in dB and the impedance, and choose the topology: **Pi**, **T** or **L**. The picture shows the resistors and their values.
 3. Under **Resistor values**, choose **Exact**, **Standard 1%** or **Standard 5%**.
 4. Click **Place on Schematic**. The resistors, their wires and grounds appear in a free place, selected. Drag them to where they belong, and wire the two ends.

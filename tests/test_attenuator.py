@@ -115,6 +115,12 @@ def test_dialog(window, qtbot):
     assert dialog.place.isEnabled()
 
 
+def test_tools_menu(window):
+    menus = [a.text().replace("&", "") for a in window.menuBar().actions()]
+    assert menus[menus.index("Netlist"):][:3] == ["Netlist", "Tools", "Simulate"]
+    assert window.attenuator.action in window.tools_menu.actions()
+
+
 def test_place_in_free_space_and_undo(window, monkeypatch):
     window.show()
     window.show_results()

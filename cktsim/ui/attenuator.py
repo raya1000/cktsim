@@ -1,4 +1,4 @@
-"""The attenuator wizard in the Place menu."""
+"""The attenuator wizard in the Tools menu."""
 
 from __future__ import annotations
 
