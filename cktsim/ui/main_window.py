@@ -32,6 +32,7 @@ from .attenuator import AttenuatorWizard
 from .blocks import Blocks
 from .common import ABOUT, APP_NAME, Progress
 from .directives import Directives
+from .filters import FilterWizard
 from .netlist_window import FILE_FILTER as NETLIST_FILTER
 from .netlist_window import is_netlist, show_netlist
 from .node_names import NodeNames
@@ -74,10 +75,10 @@ class SimulatorWindow(MainWindow):
         place_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_ground in m.actions())
         place_menu.insertAction(self.act_ground, self.act_directive)
         self.findChild(QToolBar, "Main").insertAction(self.act_rotate, self.act_directive)
-        self.attenuator = AttenuatorWizard(self)
+        self.attenuator, self.filter = AttenuatorWizard(self), FilterWizard(self)
         simulate_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_simulate in m.actions())
         self.tools_menu = QMenu("&Tools", self)
-        self.tools_menu.addAction(self.attenuator.action)
+        self.tools_menu.addActions([self.attenuator.action, self.filter.action])
         self.menuBar().insertMenu(simulate_menu.menuAction(), self.tools_menu)
         self._number_rf_ports()
         self.placed_directives = Directives(self)

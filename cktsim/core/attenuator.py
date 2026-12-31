@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
-from schemcap.core.edits import add_wire_path
-from schemcap.core.model import Component, Schematic, SymbolSource, new_id
-from schemcap.core.refdes import next_refdes
+from schemcap.core.model import Schematic, SymbolSource
 from schemcap.core.values import format_value, parse_value
 
+from .drawing import Drawing
 from .errors import SimulationError
 from .mega import meg
 
@@ -119,36 +118,20 @@ def design(db: float, impedance: float, topology: str, matched: str = INPUT, val
 
 def drawn(attenuator: Attenuator, symbols: SymbolSource, others: Schematic) -> Schematic:
     """The attenuator as a drawing of its own, with references that are free in ``others``."""
-    sch, reserved = Schematic(), set()
-
-    def place(kind: str, x: int, y: int, **settings) -> None:
-        sym = symbols.get(kind)
-        ref = next_refdes(others, sym.ref_prefix, reserved) if sym.is_element else ""
-        reserved.add(ref)
-        sch.add_component(Component(kind, x, y, ref, **settings))
-
+    drawing = Drawing(symbols, others)
     x, start = 0, -PITCH // 2  # where the line on top has got to
     for how, ohms in attenuator.resistors:
         props = {"value": format_value(ohms)}
         if how == SERIES:
-            add_wire_path(sch, [(start, 0), (x, 0)], symbols)
-            place("resistor", x + PITCH // 2, 0, rotation=270, props=props)
+            drawing.wire((start, 0), (x, 0))
+            drawing.place("resistor", x + PITCH // 2, 0, rotation=270, props=props)
             x = start = x + PITCH
         else:
             x += PITCH // 2
-            place("resistor", x, PITCH // 2, props=props)
-            place("ground", x, PITCH)
-            add_wire_path(sch, [(start, 0), (x, 0)], symbols)  # a wire connects to a pin only at its end
+            drawing.place("resistor", x, PITCH // 2, props=props)
+            drawing.place("ground", x, PITCH)
+            drawing.wire((start, 0), (x, 0))
             start = x
             x += PITCH // 2
-    add_wire_path(sch, [(start, 0), (x + PITCH // 2, 0)], symbols)
-    return sch
-
-
-def add_drawing(sch: Schematic, drawing: Schematic, dx: int, dy: int) -> tuple[list[str], list[str]]:
-    """Put the parts and wires into a schematic. Returns their ids."""
-    parts = [sch.add_component(replace(c, id=new_id(), x=c.x + dx, y=c.y + dy, props=dict(c.props)))
-             for c in drawing.components.values()]
-    wires = [sch.add_wire(replace(w, id=new_id(), x1=w.x1 + dx, y1=w.y1 + dy, x2=w.x2 + dx, y2=w.y2 + dy))
-             for w in drawing.wires.values()]
-    return [c.id for c in parts], [w.id for w in wires]
+    drawing.wire((start, 0), (x + PITCH // 2, 0))
+    return drawing.sch

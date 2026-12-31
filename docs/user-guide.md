@@ -230,6 +230,24 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 - One **Undo** removes the whole attenuator.
 - To use it as a single part, leave it selected and make a block from it, as described next.
 
+## Design an LC filter
+
+1. Choose **Tools > Filter Wizard**.
+2. Choose the **Response** (lowpass, highpass, bandpass or bandstop) and the **Type** (Butterworth or Chebyshev). For Chebyshev, type the ripple in dB.
+3. Type the cutoff frequency, or the lower and upper frequency of a bandpass or bandstop filter. `10M` and `10 MHz` are the same. A small `m` is milli.
+4. Type the impedance and choose the order, from 1 to 10, and the topology. The picture shows the parts and their values.
+5. Click **Place on Schematic**. The filter appears in a free place, selected. Drag it to where it belongs, and wire the two ends.
+
+- The input is on the left and the output on the right.
+- **Pi** starts with a branch to ground, and **T** with one in series. Both have the same response.
+- **Order** is the number of branches. In a bandpass or bandstop filter each branch is an inductor and a capacitor, so order 3 has six parts.
+- **The frequencies you type** are where a Butterworth filter has lost 3 dB, and where the ripple of a Chebyshev filter ends. The wizard also says where the Chebyshev filter has lost 3 dB.
+- **Chebyshev filters of even order** need a load that differs from the source. The wizard says which. Choose an odd order for the same impedance on both sides.
+- **The center** of a bandpass or bandstop filter is the geometric mean of the two frequencies, so 9 MHz and 11 MHz have their center at 9.95 MHz.
+- The values are exact and the parts have no loss. Real parts have both a tolerance and loss, which matter most in narrow filters.
+- To see the response, put an RF port on each end, set the ports' impedance to that of the source and the load, and add an `.ac` line.
+- One **Undo** removes the whole filter.
+
 ## Make a part from a circuit
 
 A block is a circuit that you place as one part. An attenuator made of three resistors, for example, becomes a box with an input and an output.
