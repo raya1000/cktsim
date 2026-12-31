@@ -37,6 +37,7 @@ SMALLEST_OHMS = 1e-3  # stands in for zero ohms, as in ngspice
 # lines that ask for output or tune another program's solver: nothing is lost without them
 SILENT = {".end", ".print", ".plot", ".probe", ".save", ".width", ".title", ".options", ".option", ".opt", ".backanno"}
 ANALYSES = {".ac", ".tran", ".op", ".sp", ".dc"}
+GLOBAL_Q = ".globalq"  # cktsim's own line, see global_q.py
 CHOICES = {".if", ".elseif", ".else", ".endif", ".func"}  # the circuit is not the same without them
 
 
@@ -533,12 +534,12 @@ class _Reader:
 
     def part_c(self, w: _Words, at: Instance) -> None:
         nodes, farads, many = w.nodes(2), self._value(w, "c"), w.count()
-        self.add(w, at, "capacitor", nodes, value=farads * many, ic=w.take("ic"),
-                 esr=w.take("rser", 0.0) / many, esl=w.take("lser", 0.0) / many)
+        extra = {name: w.take(key) / many for name, key in (("esr", "rser"), ("esl", "lser")) if key in w.pairs}
+        self.add(w, at, "capacitor", nodes, value=farads * many, ic=w.take("ic"), **extra)
 
     def part_l(self, w: _Words, at: Instance) -> None:
         nodes, henries, many = w.nodes(2), self._value(w, "l"), w.count()
-        self.add(w, at, "inductor", nodes, value=henries / many, ic=w.take("ic"), esr=w.take("rser", 0.0) / many)
+        self.add(w, at, "inductor", nodes, value=henries / many, ic=w.take("ic"), **({"esr": w.take("rser") / many} if "rser" in w.pairs else {}))
 
     def part_k(self, w: _Words, at: Instance) -> None:
         if "k" in w.pairs:
@@ -838,7 +839,7 @@ def _analyses(dots: list[Card], script: list[Card], reader: _Reader) -> tuple[li
             lines.append(" ".join([".ac" if word == ".sp" else word, *words[1:]]))
             if word == ".sp":
                 lines[-1] = " ".join(lines[-1].split()[:5])
-        elif word == ".step":
+        elif word in (".step", GLOBAL_Q):
             lines.append(text)
         elif word == ".global":
             pass  # already seen
@@ -913,7 +914,7 @@ def _expand(title: str, top: Definition, dots: list[Card], script: list[Card], p
     nets = {net for e in reader.elements for _n, _name, net in e.pins}
     if GROUND not in nets:
         raise NetlistError("The netlist has no node 0, which is ground.")
-    if all(d.lower().startswith(".step") for d in directives):
+    if all(d.lower().startswith((".step", GLOBAL_Q)) for d in directives):
         raise NetlistError("The netlist does not say what to run. Add a line such as .ac dec 20 10 1Meg for a frequency "
                            "response, .tran 1u 10m for waveforms, or .dc V1 0 5 0.1 for a sweep.")
     if reader.start_volts:

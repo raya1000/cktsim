@@ -19,6 +19,7 @@ from .dc import operating_point
 from .dc import sweep as sweep_dc
 from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, parasitics, part_type
 from .errors import Cancelled, SimulationError
+from .global_q import with_global_q
 from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
 from .models import load_models
@@ -205,6 +206,7 @@ def _natural(net: str) -> list:
 def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9,
            models: Iterable[tuple[str, str, float]] = ()) -> System:
     """The circuit's equations. ``models`` has (model, parameter, value) changes to its models."""
+    circuit = with_global_q(circuit)
     _check_supported(circuit)
     _check_grounded(circuit)
     system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}, key=_natural), GROUND)
