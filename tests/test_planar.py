@@ -80,6 +80,15 @@ def test_coupled_stripline_matches_the_numerical_solution():
     assert worst(even) < 3 and worst(odd) < 2
 
 
+def test_loose_coupling_of_striplines_matches_the_numerical_solution():
+    for t in (0.02, 0.08):
+        for w in (0.3, 1, 2):
+            for s in (0.5, 1, 2):
+                ours, exact = ((o - e) / (o + e) for e, o in (
+                    [1 / m.z for m in Stripline(w, 4.4, t, s, 1.0).modes()], cross_section.stripline(w, t, None, s)))
+                assert ours == pytest.approx(exact, rel=0.16)
+
+
 def test_strips_far_apart_do_not_couple():
     for pair in (Microstrip(1.0, 4.4, 0.02, 9.0, 1.0), Stripline(1.0, 4.4, 0.02, 5.0, 1.0)):
         alone = (Microstrip(1.0, 4.4, 0.02, None, 1.0) if isinstance(pair, Microstrip) else Stripline(1.0, 4.4, 0.02, None, 1.0)).modes()[0].z

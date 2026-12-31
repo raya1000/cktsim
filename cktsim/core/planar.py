@@ -283,8 +283,9 @@ class Stripline(Shape):
         even, odd = (4 / ETA * ellipk(k * k) / ellipk(1 - k * k) for k in (near * far, near / far))
         thin, thick = 1 / _thin_centered(w), 1 / _centered(w, t)
         grown = _fringe(t) / _fringe(0.0)
-        return [thick - grown * (thin - even),
-                odd + thick - thin - 2 / ETA * (_fringe(t) - _fringe(0.0)) + 2 * t / s / ETA]
+        # Cohn has two corrections for the odd mode: strips that face each other closely, and strips far apart
+        close = odd + thick - thin - 2 / ETA * (_fringe(t) - _fringe(0.0)) + 2 * t / s / ETA
+        return [thick - grown * (thin - even), max(close, thick + grown * (odd - thin))]
 
     def recessed(self, depth: float) -> Stripline:
         below = None if self.below is None else self.below + 2 * depth
@@ -326,6 +327,6 @@ def _spreads(shape: Shape, resistivity: float) -> list[float]:
         return [0.0] * len(shape.modes())
     if not shape.thickness:  # the loss of an edge without thickness has no limit, so give it some
         shape = replace(shape, thickness=1e-3 * shape.width)
-    step = 1e-3 * min(shape.thickness, shape.width)
+    step = 1e-3 * min(shape.thickness, shape.width, shape.gap or math.inf)
     more, less = shape.recessed(step).modes(), shape.recessed(-step).modes()
     return [(1 / a.a - 1 / b.a) / (2 * step) / ETA for a, b in zip(more, less, strict=True)]

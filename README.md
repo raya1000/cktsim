@@ -44,6 +44,8 @@ inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 
 **File > Import Design** adds a `.schx` design from the RF Filter Designer or the Diplexer to the open schematic.
 
+**Tools > Bill of Materials** lists the parts with their values and reference designators, as text to copy or a `.csv` file.
+
 Capacitors and inductors can have ESR, ESL or Q: double-click the part. Blank means an ideal part.
 A `.globalq C 200 10Meg` or `.globalq L 50 10Meg` directive gives every capacitor or inductor a Q at one frequency.
 
@@ -83,9 +85,10 @@ impedance and pi, T or L, and the resistors are placed on the schematic.
 **Filters.** Choose **Tools > Filter Wizard** for a Butterworth or Chebyshev LC
 filter: lowpass, highpass, bandpass or bandstop, as a pi or a T.
 
-**Microstrip lines.** Choose **Tools > Microstrip Line Wizard** to get a line's
-width from its impedance or the impedance from its width, and place the line
-with its substrate on the schematic.
+**Transmission lines.** Choose **Tools > Transmission Line Wizard** for
+microstrip or stripline, single or coupled. It works out the dimensions from the
+impedance or the impedance from the dimensions, and places the line with its
+substrate on the schematic.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
