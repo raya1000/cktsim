@@ -22,12 +22,14 @@ from cktsim.core.filters import (
     LOWPASS,
     design,
     drawn,
+    measured,
     moved_edges,
     prototype,
     read_frequency,
     read_ripple,
     three_db_edge,
 )
+from cktsim.core.standard_values import EXACT, FIVE_PERCENT, ONE_PERCENT, TWO_PERCENT, nearest
 from cktsim.ui.filters import FilterDialog, in_hertz
 from cktsim.ui.main_window import SimulatorWindow
 
@@ -58,9 +60,10 @@ def ideal(response, kind, order, hz, ripple, f):
 @pytest.mark.parametrize("topology", [PI, T])
 @pytest.mark.parametrize("kind, ripple", [(BUTTERWORTH, 0), (CHEBYSHEV, 0.1), (CHEBYSHEV, 3)])
 @pytest.mark.parametrize("response, order", list(itertools.product(RESPONSES, (1, 2, 3, 4, 7, 10))))
-def test_simulated_drawing_has_the_response(lib, response, order, kind, ripple, topology):
+@pytest.mark.parametrize("values", [EXACT, FIVE_PERCENT])
+def test_simulated_drawing_has_the_response(lib, response, order, kind, ripple, topology, values):
     hz, z = ((9e6, 13e6) if response in BANDS else (10e6,)), 75
-    found = design(response, kind, topology, order, hz, z, ripple)
+    found = design(response, kind, topology, order, hz, z, ripple, values)
     assert found.branches[0].how == (SHUNT if topology == PI else SERIES)
     if order % 2 or kind == BUTTERWORTH:
         assert found.load == pytest.approx(z)
@@ -76,7 +79,10 @@ def test_simulated_drawing_has_the_response(lib, response, order, kind, ripple, 
     sch.directives = ".ac lin 60 1Meg 30Meg"
     result = simulate(build_circuit(sch, lib)).s
     f = np.linspace(1e6, 30e6, 60)
-    assert abs(result.values[:, 1, 0]) ** 2 == pytest.approx(ideal(response, kind, order, hz, ripple, f), abs=3e-4)
+    power = abs(result.values[:, 1, 0]) ** 2
+    assert power == pytest.approx(10 ** (-found.loss(f) / 10), abs=3e-4)  # what the wizard's text is based on
+    if values == EXACT:
+        assert power == pytest.approx(ideal(response, kind, order, hz, ripple, f), abs=3e-4)
 
 
 @pytest.mark.parametrize("response, order", list(itertools.product(RESPONSES, (1, 2, 5))))
@@ -85,6 +91,28 @@ def test_three_db_frequencies(response, order):
     edges = moved_edges(response, hz, three_db_edge(order, 0.5))
     assert len(edges) == len(hz)
     assert ideal(response, CHEBYSHEV, order, hz, 0.5, np.array(edges)) == pytest.approx(0.5, abs=1e-9)
+
+
+@pytest.mark.parametrize("values", [ONE_PERCENT, TWO_PERCENT, FIVE_PERCENT])
+def test_standard_values(values):
+    def parts(found):
+        return [v for b in found.branches for v in (b.henries, b.farads) if v]
+    args = BANDPASS, CHEBYSHEV, PI, 3, (9e6, 11e6), 50, 0.5
+    assert parts(design(*args, values)) == [nearest(v, values) for v in parts(design(*args))]
+
+
+@pytest.mark.parametrize("response, order", list(itertools.product(RESPONSES, (1, 4, 7))))
+@pytest.mark.parametrize("kind, ripple", [(BUTTERWORTH, 0), (CHEBYSHEV, 0.5)])
+@pytest.mark.parametrize("low, high", [(9e6, 13e6), (10e6, 10.1e6), (1e6, 30e6)])
+def test_measured_frequencies(response, order, kind, ripple, low, high):
+    hz = (low, high) if response in BANDS else (low,)
+    edges, worst = measured(design(response, kind, T, order, hz, 50, ripple), ripple)
+    assert edges == pytest.approx(moved_edges(response, hz, three_db_edge(order, ripple) if ripple else 1), rel=1e-4)
+    assert worst == pytest.approx(ripple or 3.0103, abs=1e-3)
+    found = design(response, kind, T, order, hz, 50, ripple, FIVE_PERCENT)
+    edges, _worst = measured(found, ripple)
+    if edges:
+        assert found.loss(edges) == pytest.approx(3.0103, abs=1e-3)
 
 
 def test_what_can_be_typed():
@@ -134,6 +162,23 @@ def test_dialog(window, qtbot):
     dialog.upper.setText("12M")
     dialog.order.setValue(10)  # too long for the picture, so it scrolls
     assert dialog.place.isEnabled() and dialog.preview.width() > dialog.scroll.viewport().width()
+
+
+def test_dialog_with_standard_values(window, qtbot):
+    dialog = FilterDialog(window.library, Schematic())
+    qtbot.addWidget(dialog)
+
+    def parts():
+        return [c.props["value"] for c in dialog.drawing.components.values() if c.symbol_id != "ground"]
+    dialog.values.setCurrentIndex(dialog.values.findText("Standard 1% (E96)"))
+    assert parts() == ["316p", "1.58u", "316p"] and "3 dB at 10.073 MHz, instead of 10 MHz" in dialog.message.text()
+    dialog.values.setCurrentIndex(dialog.values.findText("Standard 2% (E48)"))
+    assert parts() == ["316p", "1.62u", "316p"]
+    dialog.values.setCurrentIndex(dialog.values.findText("Standard 5% (E24)"))
+    assert parts() == ["330p", "1.6u", "330p"] and "far off" not in dialog.message.text()
+    dialog.response.setCurrentIndex(dialog.response.findData(BANDPASS))
+    dialog.upper.setText("9.1M")
+    assert "far off" in dialog.message.text() and dialog.place.isEnabled()
 
 
 @pytest.mark.parametrize("empty", [False, True])

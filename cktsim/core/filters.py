@@ -16,8 +16,9 @@ where the second part of a pair makes it resonate at w0.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+import numpy as np
 from schemcap.core.model import Schematic, SymbolSource
 from schemcap.core.values import format_value, parse_value
 
@@ -25,6 +26,7 @@ from .attenuator import PI, SERIES, SHUNT
 from .drawing import Drawing
 from .errors import SimulationError
 from .mega import meg
+from .standard_values import EXACT, nearest
 
 LOWPASS, HIGHPASS, BANDPASS, BANDSTOP = "lowpass", "highpass", "bandpass", "bandstop"
 BANDS = BANDPASS, BANDSTOP
@@ -47,6 +49,10 @@ class Branch:
     farads: float = 0.0
     parallel: bool = False
 
+    def ohms(self, w: np.ndarray) -> np.ndarray:
+        parts = ([1j * w * self.henries] if self.henries else []) + ([1 / (1j * w * self.farads)] if self.farads else [])
+        return 1 / sum(1 / p for p in parts) if self.parallel else sum(parts)
+
 
 @dataclass(frozen=True)
 class Filter:
@@ -60,6 +66,20 @@ class Filter:
 
     def center(self) -> float:
         return math.sqrt(self.hz[0] * self.hz[-1])
+
+    def loss(self, hz) -> np.ndarray:
+        """In dB, from the source to the load, against the most power that the source can give."""
+        with np.errstate(all="ignore"):  # a pair of parts can be an exact short or open circuit
+            volts, amps = 1.0 + 0j, 1 / self.load + 0j  # going back from the load
+            w = 2 * np.pi * np.asarray(hz, dtype=float)
+            for branch in reversed(self.branches):
+                ohms = branch.ohms(w)
+                if branch.how == SERIES:
+                    volts = volts + amps * ohms
+                else:
+                    amps = amps + volts / ohms
+            ratio = abs(volts + amps * self.impedance) ** 2 * self.load / (4 * self.impedance)
+        return 10 * np.log10(np.where(np.isfinite(ratio), ratio, 1e30))
 
 
 def _number(text: str, name: str, unit: str) -> float:
@@ -114,6 +134,45 @@ def moved_edges(response: str, hz: tuple[float, ...], edge: float) -> tuple[floa
     return hz[0] * hz[1] / (middle + half), middle + half
 
 
+def _at(response: str, hz: tuple[float, ...], x: np.ndarray) -> np.ndarray:
+    """The frequencies for places on the prototype's axis. Below 0 is under the center, or above it for a bandstop."""
+    if response == LOWPASS:
+        return hz[0] * x
+    if response == HIGHPASS:
+        return hz[0] / x
+    half = (hz[1] - hz[0]) / 2 * (x if response == BANDPASS else 1 / x)
+    middle = np.hypot(half, math.sqrt(hz[0] * hz[1]))
+    return np.where(half < 0, hz[0] * hz[1] / (middle - half), middle + half)
+
+
+def measured(found: Filter, ripple: float = 0.0) -> tuple[tuple[float, ...] | None, float]:
+    """What rounded values give: the frequencies where the loss passes 3.01 dB, and the most loss in the wanted passband.
+
+    There are no such frequencies when the loss passes 3.01 dB in more places than it should, or in fewer.
+    """
+    reach = 2 * (three_db_edge(len(found.branches), ripple) if ripple else 1.0)
+    inside = np.linspace(0, 1, 4001)[1:]
+    if found.response in BANDS:
+        reach += 0.3 * found.center() / (found.hz[1] - found.hz[0])  # as far as 5% values can shift it
+        inside = np.concatenate([-inside, inside])
+        axis = np.linspace(-reach, reach, 80000)  # an even number, so that 0 is not one of them
+        places = np.sort(_at(BANDPASS, found.hz, axis))  # even steps in frequency for a bandstop too
+    else:
+        places = np.sort(_at(found.response, found.hz, np.linspace(0, reach, 40001)[1:]))
+    worst = float(found.loss(_at(found.response, found.hz, inside)).max())
+    limit = 10 * math.log10(2)
+    over = found.loss(places) > limit
+    before = np.flatnonzero(over[1:] != over[:-1])
+    if len(before) != len(found.hz):
+        return None, worst
+    low, high = places[before], places[before + 1]
+    for _ in range(40):  # halving, because the loss of a detuned filter can change fast between two places
+        middle = (low + high) / 2
+        same = (found.loss(middle) > limit) == over[before]
+        low, high = np.where(same, middle, low), np.where(same, high, middle)
+    return tuple(float(f) for f in low), worst
+
+
 def _branch(response: str, how: str, g: float, hz: tuple[float, ...], z: float) -> Branch:
     if how == SHUNT:
         z = 1 / z  # and L and C change places
@@ -134,7 +193,7 @@ def _branch(response: str, how: str, g: float, hz: tuple[float, ...], z: float) 
 
 
 def design(response: str, kind: str, topology: str, order: int, hz: tuple[float, ...], impedance: float,
-           ripple: float = 0.5) -> Filter:
+           ripple: float = 0.5, values: str = EXACT) -> Filter:
     """A pi starts with a branch to ground and a T with one in series. The source has the impedance."""
     if not 1 <= order <= MAX_ORDER:
         raise SimulationError(f"The order must be from 1 to {MAX_ORDER}.")
@@ -145,8 +204,9 @@ def design(response: str, kind: str, topology: str, order: int, hz: tuple[float,
     ways = [second if k % 2 else first for k in range(order)]
     # the last value is a resistance after a branch to ground and a conductance after one in series
     load = impedance * end if ways[-1] == SHUNT else impedance / end
-    return Filter(response, hz, impedance, load,
-                  tuple(_branch(response, how, value, hz, impedance) for how, value in zip(ways, g, strict=True)))
+    exact = [_branch(response, how, value, hz, impedance) for how, value in zip(ways, g, strict=True)]
+    return Filter(response, hz, impedance, load, tuple(
+        replace(b, henries=b.henries and nearest(b.henries, values), farads=b.farads and nearest(b.farads, values)) for b in exact))
 
 
 def drawn(found: Filter, symbols: SymbolSource, others: Schematic) -> Schematic:
