@@ -38,6 +38,7 @@ def write(word, **values):
     (".param", {"name": "Ra", "value": "1k"}, ".param Ra=1k"),
     (".param", {"name": "Rb", "value": "2*Ra"}, ".param Rb={2*Ra}"),
     (".model", {"name": "mine", "params": "IS=1e-14 RS=0.5"}, ".model mine D(IS=1e-14 RS=0.5)"),
+    (".globalq", {"kind": "L", "q": "50", "freq": "10M"}, ".globalq L 50 10M"),
     ("", {"text": ".options reltol=1u"}, ".options reltol=1u"),
 ])
 def test_forms_write_lines_and_read_them_back(word, values, line):

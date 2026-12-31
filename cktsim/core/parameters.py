@@ -19,6 +19,11 @@ BRACES = re.compile(r"\{[^{}]*\}")  # quotes mean nothing in a schematic
 WORDS = (".param", ".params", ".parameter")
 
 
+def words_of(text: str) -> list[str]:
+    """Split at spaces, but not inside braces."""
+    return re.findall(r"(?:\{[^{}]*\}|[^\s{}]|[{}])+", text)
+
+
 class Parameters:
     """The parameters that the Simulation panel defines.
 

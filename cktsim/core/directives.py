@@ -12,8 +12,10 @@ from schemcap.core.values import format_value, parse_value
 
 from .analysis import parse_ac, parse_tran
 from .errors import SimulationError
+from .global_q import WORD as GLOBAL_Q
+from .global_q import parse_global_q
 from .mega import meg, meg_directives
-from .parameters import BRACES, ON_SCHEMATIC, WORDS
+from .parameters import BRACES, ON_SCHEMATIC, WORDS, words_of
 from .spice import cards_of, param_line
 from .sweeps import own_setting, parse_dc, parse_step
 
@@ -182,6 +184,11 @@ def _read_model(words):
     return {"name": name, "kind": kind.upper(), "params": params.strip()}
 
 
+def _read_global_q(words):
+    kind, q, freq = words
+    return {"kind": kind.upper(), "q": q, "freq": freq}
+
+
 MODEL_KINDS = (("D", "D: diode"), ("NPN", "NPN: bipolar transistor"), ("PNP", "PNP: bipolar transistor"),
                ("NMOS", "NMOS: MOSFET, level 1"), ("PMOS", "PMOS: MOSFET, level 1"), ("NJF", "NJF: N-channel JFET"),
                ("PJF", "PJF: P-channel JFET"))
@@ -226,6 +233,12 @@ FORMS = (
          (Field("name", "Name", "Ra", "name", names="parameters"),
           Field("value", "Value", "1k", "text", tip="A number, or an expression such as 2*Rb")),
          _write_param, _read_param),
+    Form(GLOBAL_Q, "Q of all capacitors or all inductors",
+         "Place one line for each kind. A part with its own ESR or Q keeps that.",
+         (Field("kind", "Parts", kind="choice", default="C", choices=(("C", "All capacitors"), ("L", "All inductors"))),
+          Field("q", "Q", "200"),
+          Field("freq", "Frequency of that Q (Hz)", "10Meg", tip="Each part gets the fixed series resistance that gives this Q here")),
+         lambda v: f"{GLOBAL_Q} {v['kind']} {v['q']} {v['freq']}", _read_global_q),
     Form(".model", "Device model", "A diode's or transistor's parameters. Type its name as the part's model.",
          (Field("name", "Name", "MyDiode", "name"), Field("kind", "Type", kind="choice", choices=MODEL_KINDS, default="D"),
           Field("params", "Parameters", "IS=1e-14 RS=0.5", "text", optional=True,
@@ -238,11 +251,6 @@ FORMS = (
 def is_number(text: str) -> bool:
     """A number, or an expression in braces."""
     return bool(re.fullmatch(r"\{[^{}]+\}", text)) or parse_value(meg(text)) is not None
-
-
-def words_of(text: str) -> list[str]:
-    """Split at spaces, but not inside braces."""
-    return re.findall(r"(?:\{[^{}]*\}|[^\s{}]|[{}])+", text)
 
 
 def write_line(form: Form, values: Values) -> str:
@@ -310,7 +318,7 @@ def problem(text: str) -> str:
     return ""
 
 
-_PARSERS = {".ac": parse_ac, ".tran": parse_tran, ".dc": parse_dc, ".step": parse_step}
+_PARSERS = {".ac": parse_ac, ".tran": parse_tran, ".dc": parse_dc, ".step": parse_step, GLOBAL_Q: parse_global_q}
 KNOWN = {f.word for f in FORMS if f.word} | set(WORDS)
 
 

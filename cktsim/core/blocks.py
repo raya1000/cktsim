@@ -168,6 +168,7 @@ def _with_calls(circuit: Circuit, known: dict[str, str], texts: list[str]) -> Ci
     for el in circuit.elements:
         if part_type(el) == TYPE:
             inner, joined = _inside(el)
+            inner = replace(inner, directives="\n".join(filter(None, [inner.directives, el.netlist.get("global_q", "")])))
             inner = _with_calls(with_ideal_lines(inner), known, texts)
             body = get_writer("spice").write(replace(inner, model_files=[])).splitlines()[2:-1]  # not the title and .end
             text = "\n".join([" ".join(joined), *body])

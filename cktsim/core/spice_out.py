@@ -13,8 +13,11 @@ from schemcap.core.values import parse_value
 from . import junctions
 from .devices import SUBSTRATES, junction_shapes, length, parasitics, part_type, planar_line, radial_stub
 from .errors import SimulationError
+from .global_q import WORD as GLOBAL_Q
+from .global_q import with_global_q
 from .parameters import BRACES, Parameters
 from .planar import LIGHT
+from .sweeps import lines_of
 
 SINGLE = ("microstrip", "mline", "sline")
 JOINS = {"mbend": 2, "mmbend": 2, "mtee": 3, "mcross": 4}  # with their number of pins
@@ -82,8 +85,16 @@ def _junction(el, place) -> str:
 def with_ideal_lines(circuit: Circuit) -> Circuit:
     """Single lines become ideal ones with the same impedance and delay at low frequency, and microstrip junctions simple parts.
 
-    Capacitors and inductors with ESR, ESL or Q become parts in series.
+    Capacitors and inductors with ESR, ESL or Q become parts in series. A .globalq line becomes a comment, and is handed on
+    to the blocks, whose circuits :mod:`blocks` writes.
     """
+    if lines_of(circuit.directives, GLOBAL_Q):
+        numbers = lines_of(Parameters(circuit.directives).apply(replace(circuit, elements=[])).directives, GLOBAL_Q)
+        circuit = with_global_q(circuit)
+        circuit = replace(circuit, directives="\n".join(
+            f"* in the parts above: {ln.strip()}" if ln.lower().split()[:1] == [GLOBAL_Q] else ln for ln in circuit.directives.splitlines()),
+            elements=[replace(e, netlist={**e.netlist, "global_q": "\n".join(numbers)}) if part_type(e) == "block" else e
+                      for e in circuit.elements])
     if not any(map(_written, circuit.elements)):
         return circuit
     try:

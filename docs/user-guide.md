@@ -122,7 +122,7 @@ When something cannot be read, the message names the line and the window selects
 | Sources | DC, AC with phase, SIN, PULSE, PWL, EXP and SFFM |
 | Analyses | `.ac`, `.dc`, `.tran` and `.op`, also when they stand in a `.control` section |
 | S-parameters | Voltage sources with `portnum 1 z0 50`, and an `.ac` or `.sp` line |
-| Other lines | `.step`, `.model`, `.param` and `{expressions}`, `.subckt`, `.include`, `.lib`, `.global`, and `.ic` together with `uic` |
+| Other lines | `.step`, `.globalq`, `.model`, `.param` and `{expressions}`, `.subckt`, `.include`, `.lib`, `.global`, and `.ic` together with `uic` |
 
 - The first line is always the title, as in SPICE. cktsim warns when it looks like a part.
 - The part R1 inside X2 is shown as `X2:R1`, and its node 5 as `X2:5`. Curves inside subcircuits start unticked.
@@ -229,9 +229,25 @@ Double-click a capacitor or an inductor to give it series resistance, series ind
 
 - **With a frequency**, Q is turned into one fixed resistance, as if you had typed it as ESR. For an inductor of 10u with a Q of 50 at 1M it is 1.26 Ω. An inductor also has this resistance at DC.
 - **Without a frequency**, the part has the same Q at every frequency in AC analysis. Transient analysis and the operating point then leave the loss out, and so does an exported SPICE netlist.
+- **One Q for the whole design:** place the directive **Q of all capacitors or all inductors**, described below.
 - `.step C1.esr list 0 10m 100m` compares values. The other settings are `C1.esl`, `C1.q` and `C1.fq`.
 - Capacitors and inductors in schematics from earlier versions get these settings when you open the schematic. In a block, make the block again.
 - In a netlist, write `Rser=` and `Lser=` after a capacitor's value, or `Rser=` after an inductor's, as in LTspice. An exported netlist has separate resistors and inductors instead, which every SPICE reads.
+
+### One Q for all capacitors or all inductors
+
+Press **S**, click on the schematic and choose **.globalq**. Choose capacitors or inductors, and type the Q and its frequency. Place one line for each kind:
+
+| Line | What it does |
+| --- | --- |
+| `.globalq C 200 10Meg` | Every capacitor has a Q of 200 at 10 MHz. |
+| `.globalq L 50 10Meg` | Every inductor has a Q of 50 at 10 MHz. |
+
+- **A part's own ESR or Q comes first.** To keep one part ideal, type `0` as its ESR. A part that has only an ESL gets the global Q as well.
+- Each part gets the fixed series resistance that gives this Q at that frequency, in every analysis. Inductors have it at DC too, which can shift a bias.
+- Parts inside blocks are included. Crystals and transformers are not.
+- To compare values, type `.globalq L {QL} 10Meg` and `.step param QL list 30 50 100`.
+- An exported SPICE netlist has the resistances as parts, and the line itself as a comment. In a netlist that you open in cktsim, the line works too.
 
 ## Design an attenuator
 
