@@ -20,6 +20,7 @@ from .common import drawn_areas
 PREVIEW = 440, 200
 TOPOLOGIES = ((core.PI, "Pi: shunt, series, shunt"), (core.T, "T: series, shunt, series"), (core.L, "L: series and shunt"))
 SIDES = ((core.INPUT, "Input"), (core.OUTPUT, "Output"))
+VALUES = ((core.EXACT, "Exact"), (core.ONE_PERCENT, "Standard 1% (E96)"), (core.FIVE_PERCENT, "Standard 5% (E24)"))
 MARGIN = 15  # kept free around the placed parts
 SEARCH = range(-1500, 1501, 50)
 
@@ -43,12 +44,17 @@ class AttenuatorDialog(QDialog):
         for key, text in SIDES:
             self.matched.addItem(text, key)
         self.matched.setToolTip("An L attenuator has the impedance on one side only")
+        self.values = QComboBox()
+        for key, text in VALUES:
+            self.values.addItem(text, key)
+        self.values.setToolTip("Standard values are the nearest ones that are sold with this tolerance")
         self.form = QFormLayout()
         self.form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.form.addRow("Attenuation (dB)", self.db)
         self.form.addRow("Impedance (Ω)", self.impedance)
         self.form.addRow("Topology", self.topology)
         self.form.addRow("Matched side", self.matched)
+        self.form.addRow("Resistor values", self.values)
         self.preview = QLabel()
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setFixedHeight(PREVIEW[1])
@@ -69,7 +75,7 @@ class AttenuatorDialog(QDialog):
         self.setMinimumWidth(480)
         for box in (self.db, self.impedance):
             box.textChanged.connect(self._update)
-        for box in (self.topology, self.matched):
+        for box in (self.topology, self.matched, self.values):
             box.currentIndexChanged.connect(self._update)
         self._update()
         self.db.setFocus()
@@ -79,7 +85,8 @@ class AttenuatorDialog(QDialog):
         topology, matched = self.topology.currentData(), self.matched.currentData()
         self.form.setRowVisible(self.matched, topology == core.L)
         try:
-            found = core.design(core.read_db(self.db.text()), core.read_impedance(self.impedance.text()), topology, matched)
+            found = core.design(core.read_db(self.db.text()), core.read_impedance(self.impedance.text()), topology, matched,
+                                self.values.currentData())
         except SimulationError as exc:
             self.drawing = None
             self._say(str(exc), wrong=True)
@@ -91,11 +98,14 @@ class AttenuatorDialog(QDialog):
 
     def _about(self, found: core.Attenuator, matched: str) -> str:
         z = f"{found.impedance:.6g} Ω"
-        if found.unmatched is None:
+        if self.values.currentData() != core.EXACT:
+            return (f"These values give {found.loss():.4g} dB between {z} and {z}. With {z} on the other side, the input looks like "
+                    f"{found.looks_like(core.INPUT):.4g} Ω and the output like {found.looks_like(core.OUTPUT):.4g} Ω.")
+        if found.topology != core.L:
             return f"{found.db:g} dB between {z} and {z}. Both sides are matched."
         other = core.OUTPUT if matched == core.INPUT else core.INPUT
         return (f"{found.db:g} dB between {z} and {z}. Only the {matched} is matched: with {z} on the {matched}, "
-                f"the {other} looks like {found.unmatched:.4g} Ω.")
+                f"the {other} looks like {found.looks_like(other):.4g} Ω.")
 
     def _say(self, text: str, wrong: bool = False) -> None:
         self.message.setText(text)

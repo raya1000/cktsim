@@ -8,7 +8,21 @@ from schemcap.core.model import Schematic
 from schemcap.core.netlist import build_circuit, extract
 
 from cktsim.core.analysis import simulate
-from cktsim.core.attenuator import INPUT, OUTPUT, PI, L, T, design, drawn, read_db, read_impedance
+from cktsim.core.attenuator import (
+    EXACT,
+    FIVE_PERCENT,
+    INPUT,
+    ONE_PERCENT,
+    OUTPUT,
+    PI,
+    L,
+    T,
+    design,
+    drawn,
+    nearest,
+    read_db,
+    read_impedance,
+)
 from cktsim.core.errors import SimulationError
 from cktsim.ui.attenuator import AttenuatorDialog
 from cktsim.ui.common import drawn_areas
@@ -27,8 +41,9 @@ def test_values_from_published_tables():
 
 @pytest.mark.parametrize("topology, matched", [(PI, INPUT), (T, INPUT), (L, INPUT), (L, OUTPUT)])
 @pytest.mark.parametrize("db, z", [(0.1, 50), (3, 75), (20, 600), (100, 50)])
-def test_simulated_drawing_has_the_attenuation_and_match(lib, topology, matched, db, z):
-    found = design(db, z, topology, matched)
+@pytest.mark.parametrize("values", [EXACT, ONE_PERCENT, FIVE_PERCENT])
+def test_simulated_drawing_has_the_attenuation_and_match(lib, topology, matched, db, z, values):
+    found = design(db, z, topology, matched, values)
     sch = drawn(found, lib, Schematic())
     ends = [min(p[0] for w in sch.wires.values() for p in (w.a, w.b)), max(p[0] for w in sch.wires.values() for p in (w.a, w.b))]
     for x in ends:
@@ -42,13 +57,20 @@ def test_simulated_drawing_has_the_attenuation_and_match(lib, topology, matched,
     assert not extract(sch, lib).missing_pins(sch, lib)
     sch.directives = ".ac lin 1 1Meg 1Meg"
     s = simulate(build_circuit(sch, lib)).s.values[0]
-    assert -20 * np.log10(abs(s[1, 0])) == pytest.approx(db, abs=2e-4)
-    match = {INPUT: s[0, 0], OUTPUT: s[1, 1]}
-    good = [matched] if topology == L else [INPUT, OUTPUT]
-    assert all(abs(match[side]) < 1e-5 for side in good)
-    if topology == L:
-        other = match[OUTPUT if matched == INPUT else INPUT]
-        assert z * (1 + other) / (1 - other) == pytest.approx(found.unmatched, rel=1e-4)
+    loss = -20 * np.log10(abs(s[1, 0]))
+    assert loss == pytest.approx(found.loss(), abs=2e-4)
+    seen = {side: (z * (1 + r) / (1 - r)).real for side, r in ((INPUT, s[0, 0]), (OUTPUT, s[1, 1]))}
+    assert all(seen[side] == pytest.approx(found.looks_like(side), rel=1e-4) for side in seen)
+    if values == EXACT:
+        assert loss == pytest.approx(db, abs=2e-4)
+        assert all(seen[side] == pytest.approx(z, rel=1e-4) for side in ([matched] if topology == L else seen))
+
+
+def test_standard_values():
+    assert [nearest(r, ONE_PERCENT) for r in (96.2475, 71.1512, 25.9747, 9.9, 99.5, 1234)] == pytest.approx(
+        [95.3, 71.5, 26.1, 10, 100, 1240])
+    assert [nearest(r, FIVE_PERCENT) for r in (96.2475, 71.1512, 25.9747, 0.034, 1e6)] == pytest.approx([100, 68, 27, 0.033, 1e6])
+    assert [r for _how, r in design(10, 50, PI, values=FIVE_PERCENT).resistors] == pytest.approx([100, 68, 100])
 
 
 def test_what_can_be_typed():
@@ -81,6 +103,12 @@ def test_dialog(window, qtbot):
     assert dialog.matched.isVisible() and "the output looks like 18.14 Ω" in dialog.message.text()
     dialog.matched.setCurrentIndex(1)
     assert "the input looks like 18.14 Ω" in dialog.message.text()
+    dialog.topology.setCurrentIndex(dialog.topology.findData(PI))
+    dialog.values.setCurrentIndex(dialog.values.findData(FIVE_PERCENT))
+    assert parts() == [("R2", "100"), ("R3", "68"), ("R4", "100")]
+    assert "9.629 dB" in dialog.message.text()
+    dialog.values.setCurrentIndex(dialog.values.findData(ONE_PERCENT))
+    assert parts() == [("R2", "95.3"), ("R3", "71.5"), ("R4", "95.3")]
     dialog.db.setText("-3")
     assert dialog.drawing is None and not dialog.place.isEnabled() and "positive" in dialog.message.text()
     dialog.db.setText("3")

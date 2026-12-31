@@ -220,12 +220,13 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 
 1. Choose **Place > Attenuator Wizard**.
 2. Type the attenuation in dB and the impedance, and choose the topology: **Pi**, **T** or **L**. The picture shows the resistors and their values.
-3. Click **Place on Schematic**. The resistors, their wires and grounds appear in a free place, selected. Drag them to where they belong, and wire the two ends.
+3. Under **Resistor values**, choose **Exact**, **Standard 1%** or **Standard 5%**.
+4. Click **Place on Schematic**. The resistors, their wires and grounds appear in a free place, selected. Drag them to where they belong, and wire the two ends.
 
 - The input is on the left and the output on the right.
 - **Pi and T** have the impedance on both sides.
 - **L** has only two resistors, so it can have the impedance on one side only. Choose which under **Matched side**. The attenuation is right when the source and the load both have the impedance, and the wizard says what the other side looks like.
-- The values are exact, not standard ones. To see the effect of the nearest ones you can buy, type them in and simulate.
+- **Standard values** are the nearest ones in the E96 series (1%) or the E24 series (5%). The wizard shows the attenuation and the impedances that they give, which differ a little from what you typed. The tolerance of real resistors comes on top of that.
 - One **Undo** removes the whole attenuator.
 - To use it as a single part, leave it selected and make a block from it, as described next.
 
