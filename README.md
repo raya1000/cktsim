@@ -44,6 +44,8 @@ inductors by name, such as `L1 L2`. Pin 1 of each inductor is the dotted end.
 
 **File > Import Design** adds a `.schx` design from the RF Filter Designer or the Diplexer to the open schematic.
 
+**Tools > Bill of Materials** lists the parts with their values and reference designators, as text to copy or a `.csv` file.
+
 Capacitors and inductors can have ESR, ESL or Q: double-click the part. Blank means an ideal part.
 A `.globalq C 200 10Meg` or `.globalq L 50 10Meg` directive gives every capacitor or inductor a Q at one frequency.
 

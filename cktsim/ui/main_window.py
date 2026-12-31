@@ -30,6 +30,7 @@ from ..core.spice_out import with_ideal_lines
 from ..library import add_symbols
 from .attenuator import AttenuatorWizard
 from .blocks import Blocks
+from .bom import show_bom
 from .common import ABOUT, APP_NAME, Progress
 from .design_import import DesignImport
 from .directives import Directives
@@ -84,6 +85,10 @@ class SimulatorWindow(MainWindow):
         simulate_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_simulate in m.actions())
         self.tools_menu = QMenu("&Tools", self)
         self.tools_menu.addActions([self.attenuator.action, self.filter.action, self.line_wizard.action])
+        self.act_bom = self._action("&Bill of Materials…", lambda: show_bom(self), None,
+                                    "List the parts with their values and references, as text or a .csv file")
+        self.tools_menu.addSeparator()
+        self.tools_menu.addAction(self.act_bom)
         self.menuBar().insertMenu(simulate_menu.menuAction(), self.tools_menu)
         self._number_rf_ports()
         self.placed_directives = Directives(self)

@@ -369,6 +369,18 @@ A parameter can set several parts at once. `examples/attenuator_values.schx` has
 2. Edit it, and choose **New Block from Schematic** again with the same name. The same values are ticked as before. This also draws the box anew.
 3. Blocks already placed keep the earlier circuit. Open the schematic that has them and choose **Library > Update Placed Blocks**. Values you typed on a copy stay. If pins have moved, reconnect the wires.
 
+## List the parts (bill of materials)
+
+Choose **Tools > Bill of Materials**. Each row has the quantity, the component's name, its value and its reference designators.
+
+- **As text:** select what you need and press Ctrl+C, or click **Copy All**.
+- **As a file:** click **Save as CSV**. Excel and other spreadsheets open it.
+- **One row for equal parts** is ticked at first. Without it, every part has its own row. `1k` and `1000` count as equal.
+- **Sources, RF ports and printed lines are left out**, because they are not parts you buy. So are controlled sources, inductor couplings and substrates. Their references are named below the list. Tick the box above the list to include them.
+- **Parts inside blocks** are listed for each copy, such as `X2:R1`.
+- **A value that is an expression** is listed as its number. A parameter that a `.step` line changes has its first value.
+- **The value** is what the schematic shows beside the part. ESR, ESL and Q are not listed. A potentiometer has its total resistance.
+
 ## Microstrip and stripline
 
 These parts are drawn by their dimensions. cktsim works out their impedance, delay and loss from closed-form equations.
