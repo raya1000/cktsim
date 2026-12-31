@@ -28,6 +28,7 @@ from ..core.parameters import BRACES, Parameters
 from ..core.port_numbers import follow_references, match_number, references
 from ..core.spice_out import with_ideal_lines
 from ..library import add_symbols
+from .attenuator import AttenuatorWizard
 from .blocks import Blocks
 from .common import ABOUT, APP_NAME, Progress
 from .directives import Directives
@@ -73,6 +74,11 @@ class SimulatorWindow(MainWindow):
         place_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_ground in m.actions())
         place_menu.insertAction(self.act_ground, self.act_directive)
         self.findChild(QToolBar, "Main").insertAction(self.act_rotate, self.act_directive)
+        self.attenuator = AttenuatorWizard(self)
+        simulate_menu = next(m for m in self.menuBar().findChildren(QMenu) if self.act_simulate in m.actions())
+        self.tools_menu = QMenu("&Tools", self)
+        self.tools_menu.addAction(self.attenuator.action)
+        self.menuBar().insertMenu(simulate_menu.menuAction(), self.tools_menu)
         self._number_rf_ports()
         self.placed_directives = Directives(self)
         self._allow_expressions()

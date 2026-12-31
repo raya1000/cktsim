@@ -20,12 +20,12 @@ from PySide6.QtWidgets import (
 from schemcap.core.edits import place_component, set_properties
 from schemcap.core.geometry import snap_point
 from schemcap.core.model import Schematic
-from schemcap.ui.items import JunctionItem, WirePreviewItem
 from schemcap.ui.scene import PLACE, SELECT
 
 from ..core import directives as core
 from ..core.directives import FORMS, OFF, ON, SYMBOL, Field, Form, Values
 from ..core.errors import SimulationError
+from .common import drawn_areas
 
 ONLY_ONE = (".ac", ".tran", ".dc")
 LINE_HEIGHT = 20  # between lines moved from the panel
@@ -282,9 +282,8 @@ class Directives:
             return
         panel._apply()  # what was typed in the last moment, so that undo brings it back
         area = QRectF()
-        for item in self.scene.items():
-            if item.isVisible() and not isinstance(item, (JunctionItem, WirePreviewItem)) and not getattr(item, "ghost", False):
-                area = area.united(item.sceneBoundingRect())
+        for drawn in drawn_areas(self.scene):
+            area = area.united(drawn)
         left, top = snap_point(area.left() + 10, area.bottom() + 30)
 
         def move(sch: Schematic) -> list[str]:

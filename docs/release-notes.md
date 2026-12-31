@@ -15,6 +15,7 @@ The zip also has the user guide and thirteen example schematics and four example
 - Parameters (`.param`) and expressions as part values, in schematics and netlists
 - Repeated runs with different part values (`.step`)
 - Blocks: a circuit made into a part of its own, to place as often as needed, each copy with its own values
+- An attenuator wizard: resistor values for a pi, T or L attenuator from its attenuation and impedance, exact or standard 1% and 5% ones, placed on the schematic
 - Analysis directives made by filling in a form, and shown on the schematic
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
 - Plots that zoom with the mouse wheel or the arrow keys

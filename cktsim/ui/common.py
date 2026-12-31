@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QElapsedTimer, Qt
+from PySide6.QtCore import QElapsedTimer, QRectF, Qt
 from PySide6.QtWidgets import QApplication, QProgressDialog
 from schemcap import __version__ as editor_version
+from schemcap.ui.items import JunctionItem, WirePreviewItem
 
 from .. import __date__, __version__
 
@@ -16,6 +17,12 @@ ABOUT = (
     "Copyright (C) 2026 Raymond E. Anderson</p>"
     "<p>Free software under the GNU GPL, version 3 or later, with no warranty.<br>"
     '<a href="https://github.com/raya1000/cktsim">Source code</a></p>')
+
+
+def drawn_areas(scene) -> list[QRectF]:
+    """The places that the parts, wires and texts of a schematic take up."""
+    return [item.sceneBoundingRect() for item in scene.items()
+            if item.isVisible() and not isinstance(item, (JunctionItem, WirePreviewItem)) and not getattr(item, "ghost", False)]
 
 
 class Progress:
