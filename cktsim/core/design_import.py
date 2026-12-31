@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from schemcap.core import fileio
 from schemcap.core.geometry import Point, point_on_segment
-from schemcap.core.model import Component, Schematic, SymbolSource, new_id
+from schemcap.core.model import Component, Note, Schematic, SymbolSource, new_id
 from schemcap.core.modes import part_type
 from schemcap.core.refdes import split_refdes
 from schemcap.core.symbols import SymbolLibrary
 
 from .blocks import TYPE as BLOCK
 from .blocks import take_in_blocks
+from .directives import SYMBOL as DIRECTIVE
 from .directives import collected, is_directive, line_of, split_panel
 from .drawing import add_drawing
 from .errors import SimulationError
@@ -27,6 +27,7 @@ from .spice import cards_of, param_line
 
 ONLY_ONE = (".ac", ".tran", ".dc")  # a circuit can have one of each
 NAMES_PARTS = (".step", ".dc")
+BELOW, LINE_HEIGHT = 60, 20  # where the design's lines go, under its lowest point
 PLURAL = {"C": "capacitors", "L": "inductors"}
 
 
@@ -75,7 +76,6 @@ def add_design(sch: Schematic, drawing: Schematic, dx: int, dy: int) -> tuple[li
     parts, wires = add_drawing(sch, drawing, dx, dy)
     notes = [sch.add_note(replace(n, id=new_id(), x=n.x + dx, y=n.y + dy)).id
              for n in drawing.notes.values()]
-    sch.directives = "\n".join(filter(None, [sch.directives.rstrip(), drawing.directives]))
     sch.model_files += [name for name in drawing.model_files if name not in sch.model_files]
     return parts, wires, notes
 
@@ -241,13 +241,22 @@ def _choose_lines(drawing: Schematic, sheet: Schematic, symbols: SymbolSource, r
         return line
 
     lines, comments = split_panel(drawing.directives)
+    drawing.directives = ""
     for comp in [c for c in drawing.components.values() if is_directive(c, symbols)]:
         if line := fitted(line_of(comp)):
             comp.props["value"] = line
         else:
             del drawing.components[comp.id]
-    drawing.directives = "\n".join(_not_empty([_with_names(comments, renamed), *map(fitted, lines)]))
+    _draw_lines(drawing, symbols, [line for line in map(fitted, lines) if line], _with_names(comments, renamed))
 
 
-def _not_empty(texts: Iterable[str]) -> list[str]:
-    return [t for t in texts if t]
+def _draw_lines(drawing: Schematic, symbols: SymbolSource, lines: list[str], comments: str) -> None:
+    """Show the Simulation panel's text below the design. In the panel it would stay behind when the design is deleted."""
+    points = [p for c in drawing.components.values() for p in ((c.x, c.y), *c.pin_positions(symbols.get(c.symbol_id)).values())]
+    points += [p for w in drawing.wires.values() for p in (w.a, w.b)]
+    x, y = min(p[0] for p in points), max(p[1] for p in points) + BELOW
+    for line in lines:
+        drawing.add_component(Component(DIRECTIVE, x, y, props={**symbols.get(DIRECTIVE).default_props(), "value": line}))
+        y += LINE_HEIGHT
+    if text := "\n".join(line.strip().lstrip("*; ") for line in comments.splitlines()).strip():
+        drawing.add_note(Note(text, x, y))

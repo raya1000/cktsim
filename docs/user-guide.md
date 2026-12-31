@@ -293,7 +293,7 @@ The RF Filter Designer and the Diplexer save their designs as `.schx` files. To 
 
 - **To see a design on its own**, import it into a new schematic and press F9, or open the file with **File > Open**.
 - **Names** that the schematic already uses are changed: L1 to L5 become L6 to L10, for example. The window says which. Net labels get an ending such as `_2`, so that two designs are not connected by accident.
-- **Directives** come along in the Simulation panel. An `.ac`, `.tran` or `.dc` line stays out if the schematic has its own, so check that yours covers the design's frequencies.
+- **Directives and comments** of the design appear below it, selected with it, so deleting the selected design removes them too. An `.ac`, `.tran` or `.dc` line stays out if the schematic has its own, so check that yours covers the design's frequencies.
 - One **Undo** removes the whole design.
 
 ### Q in an imported design
