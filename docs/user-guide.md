@@ -216,6 +216,19 @@ Without a wheel, point at a plot and use the arrow keys. Hold a key to keep zoom
 
 - **Your own symbols:** a copy of a built-in part, made from the **Library** menu, simulates as that part. For another symbol, open the symbol editor's SPICE tab and type a part such as `resistor` under **Simulate as**. The pins must have the same numbers as that part's.
 
+## Design an attenuator
+
+1. Choose **Place > Attenuator Wizard**.
+2. Type the attenuation in dB and the impedance, and choose the topology: **Pi**, **T** or **L**. The picture shows the resistors and their values.
+3. Click **Place on Schematic**. The resistors, their wires and grounds appear in a free place, selected. Drag them to where they belong, and wire the two ends.
+
+- The input is on the left and the output on the right.
+- **Pi and T** have the impedance on both sides.
+- **L** has only two resistors, so it can have the impedance on one side only. Choose which under **Matched side**. The attenuation is right when the source and the load both have the impedance, and the wizard says what the other side looks like.
+- The values are exact, not standard ones. To see the effect of the nearest ones you can buy, type them in and simulate.
+- One **Undo** removes the whole attenuator.
+- To use it as a single part, leave it selected and make a block from it, as described next.
+
 ## Make a part from a circuit
 
 A block is a circuit that you place as one part. An attenuator made of three resistors, for example, becomes a box with an input and an output.

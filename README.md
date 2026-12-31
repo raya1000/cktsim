@@ -72,6 +72,9 @@ Netlists and model files keep the SPICE meaning, where `M` is milli.
 Block from Schematic** to make it a part that can be placed again and again,
 each copy with its own values. Try `examples/attenuator_values.schx`.
 
+**Attenuators.** Choose **Place > Attenuator Wizard**, give the attenuation, the
+impedance and pi, T or L, and the resistors are placed on the schematic.
+
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
 
