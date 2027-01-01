@@ -442,6 +442,27 @@ The Results tab says when a part's dimensions, or the frequency, are outside the
 - **An exported SPICE netlist** has an ideal lossless line in the place of each single line. Open ends, gaps, steps and radial stubs become capacitors and inductors, and bends, T-junctions and crosses plain connections. Coupled lines are left out, with a comment that says so.
 - There are no junctions for stripline. Lines couple only when they are drawn as a coupled part.
 
+## Use a Touchstone file as a part
+
+A maker's or measured `.s1p` to `.s8p` file can stand for an amplifier, a filter, a transistor or any other linear part.
+
+1. Place an **S-parameter** part with the same number of ports as the file, from S-Parameters in the Symbols list.
+2. Double-click it and press **Choose File…**. A file in the schematic's folder, or in a folder inside it, is stored without the rest of its path, so you can move them together.
+3. Connect the ports, and the **gnd** pin, which is the common reference of all ports. It can go to ground or to another node, such as an inductor for a transistor's source lead.
+4. Add an `.ac` line, and RF ports if you want the S-parameters of the whole circuit.
+
+Try `examples/s2p_amplifier.schx`. Its file, `fet_stage.s2p`, was calculated and is not a real device.
+
+- **Formats:** S-, Y- or Z-parameters as DB, MA or RI, in Touchstone version 1. The usual version 2 keywords are read too, such as `[Reference]` with an impedance for each port. Mixed-mode, H- and G-parameters are not.
+- **Reference impedance:** the one in the file is used. The part's own setting counts only when the file gives none, and the Results tab says when the two differ.
+- **Between the file's frequencies** a smooth curve goes through its points. Sharp resonances need enough points in the file.
+- **Outside the file's frequencies** its first or last values are used, and the Results tab says so. Do not trust that part of the plot.
+- **At DC**, for `.op`, `.dc` and the bias of diodes and transistors, the real part of the file's lowest frequency is used. Keep a part with amplifier data away from bias voltages with capacitors, as on the bench.
+- **Transient analysis does not work** with these parts. cktsim says so and stops.
+- **Noise:** noise data in the file and the **Noise figure** setting are not used.
+- **In a block**, the file is looked for in the folder of the schematic that uses the block.
+- **An exported SPICE netlist** has a comment in the place of the part, because SPICE has no such part.
+
 ## Limits
 
 - `.model` lines for diodes, bipolar transistors, level 1 MOSFETs and JFETs are read. VDMOS models are not, which rules out many makers' power MOSFET files. `.subckt` models work in netlists, not in schematics.
@@ -458,6 +479,7 @@ The Results tab says when a part's dimensions, or the frequency, are outside the
 | These nets have no DC path to ground | A net is reached only through capacitors. Add a large resistor to ground. |
 | Could not find a DC operating point | Check the supplies and the bias, and that op-amps have negative feedback. |
 | A switch that keeps opening and closing | It controls itself. Give it some hysteresis, or a capacitor at its control. |
+| Could not read the Touchstone file | The message shows where it was looked for. Press **Choose File…** again, or save the schematic in the folder of the file. |
 | The transient analysis got stuck | Add a small capacitance or resistance where something switches instantly. |
 
 ## License

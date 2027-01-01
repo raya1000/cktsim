@@ -13,6 +13,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.sparse import csc_matrix
@@ -59,6 +60,9 @@ class System:
         self.models = None  # a ModelLibrary, for the parts that name a model
         self.substrates: dict = {}  # name in small letters -> its part, for microstrip and stripline
         self.planar: list = []  # what to tell about each microstrip and stripline part, as devices.Planar
+        self.folder = Path()  # where the files that parts name are
+        self.measured: list = []  # the parts with a Touchstone file, as devices.Measured
+        self.notes: list[str] = []  # what else the user should know about a part
 
     @property
     def size(self) -> int:

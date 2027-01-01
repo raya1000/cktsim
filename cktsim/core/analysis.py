@@ -211,6 +211,7 @@ def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9,
     _check_grounded(circuit)
     system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}, key=_natural), GROUND)
     system.default_edge = default_edge
+    system.folder = folder or Path()
     system.models = load_models(circuit.model_files, circuit.directives, folder)
     for change in models:
         system.models.change(*change)
@@ -230,7 +231,18 @@ def _notes(circuit: Circuit, system: System) -> list[str]:
             if model.ignored:
                 notes[model.name] = f"Model {model.name}: these parameters are not used: {', '.join(model.ignored)}."
     return list(notes.values()) + [f"{p.refdes}: {', '.join(p.outside)}. The result is less accurate there."
-                                   for p in system.planar if p.outside]
+                                   for p in system.planar if p.outside] + system.notes
+
+
+def _still_notes(system: System) -> list[str]:
+    """Files of measured data seldom start at 0 Hz."""
+    return [f"{p.refdes}: {p.file} starts at {_hertz(p.network.freqs[0])}. At DC the real part of its first values is used, "
+            "which may be far from the truth." for p in system.measured if p.network.freqs[0] > 0]
+
+
+def _hertz(f: float) -> str:
+    size, unit = next(((s, u) for s, u in ((1e9, "GHz"), (1e6, "MHz"), (1e3, "kHz")) if f >= s), (1.0, "Hz"))
+    return f"{f / size:.6g} {unit}"
 
 
 Progress = Callable[[float], bool]
@@ -374,7 +386,7 @@ def _dc_sweep(circuit: Circuit, folder: Path | None, progress, models=()) -> tup
         return dict(items[n * size + i] for i in range(size) for n in range(len(cases)))
 
     return (DCResult(names[0], system.levels[names[0]][0], np.array(inner.values)[order], by_net(voltages), by_net(currents)),
-            _notes(circuit, system))
+            _notes(circuit, system) + _still_notes(system))
 
 
 def _device_currents(system: System, bias: list[list[np.ndarray]]) -> dict[str, np.ndarray]:
@@ -391,6 +403,9 @@ def _device_currents(system: System, bias: list[list[np.ndarray]]) -> dict[str, 
 def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | None, progress,
                models=()) -> tuple[TranResult, list[str]]:
     system = _build(circuit, folder, step, models)
+    if system.measured:
+        raise SimulationError(f"{', '.join(p.refdes for p in system.measured)}: transient analysis cannot use S-parameter data, which "
+                              "is known by frequency only. Remove the .tran line, or put a circuit in the place of the part.")
     notes = _notes(circuit, system)
     if not span.use_initial:
         _check_grounded(circuit, dc=True)
@@ -425,6 +440,7 @@ def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path |
     # a linear circuit has the same AC behavior at any bias, so it needs no DC path to ground
     if wants_op or system.devices:
         _check_grounded(circuit, dc=True)
+        results.notes += _still_notes(system)
         x, controls = operating_point(system)
         results.op = OperatingPoint({net: float(x[i]) for i, net in enumerate(system.nets)},
                                     {name: float(x[row]) for name, row in system.currents().items()},
@@ -439,6 +455,11 @@ def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path |
         if high:
             results.notes.append(f"{', '.join(p.refdes for p in high)}: the microstrip formulas were made for frequencies "
                                  f"up to {min(p.highest for p in high) / 1e9:.3g} GHz at this height.")
+        for p in system.measured:
+            low, high = p.network.freqs[[0, -1]]
+            if freqs[0] < low * (1 - 1e-9) or freqs[-1] > high * (1 + 1e-9):
+                results.notes.append(f"{p.refdes}: {p.file} covers {_hertz(low)} to {_hertz(high)}. Outside that range its first or last "
+                                     "values are used, so the result there is a guess.")
         ports, problem = _numbered_ports(system)
         if problem:
             results.notes.append(problem)

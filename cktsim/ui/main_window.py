@@ -40,6 +40,7 @@ from .netlist_window import FILE_FILTER as NETLIST_FILTER
 from .netlist_window import is_netlist, show_netlist
 from .node_names import NodeNames
 from .results import ResultsPanel
+from .touchstone_file import add_file_button
 
 
 class SimulatorWindow(MainWindow):
@@ -93,6 +94,7 @@ class SimulatorWindow(MainWindow):
         self._number_rf_ports()
         self.placed_directives = Directives(self)
         self._allow_expressions()
+        add_file_button(self.props, self.settings)
         self.blocks = Blocks(self)
         self._follow_pages()
 
@@ -145,6 +147,7 @@ class SimulatorWindow(MainWindow):
             self.placed_directives.edit(cid)
         else:
             super()._edit_component(cid)
+            add_file_button(self._prop_dialog.panel, self.settings)
 
     def show_node_names(self, on: bool) -> None:
         """Draw the names that the netlist and the results use, on screen and in exported images."""

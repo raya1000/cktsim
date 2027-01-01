@@ -1,0 +1,990 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "FET stage from a Touchstone file, input matched at 2 GHz",
+  "components": [
+    {
+      "id": "df3a11d6abf2",
+      "symbol": "rfport",
+      "at": [
+        0,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P1",
+      "props": {
+        "num": "1",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "d34c946fbdef",
+      "symbol": "rfport",
+      "at": [
+        400,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "P2",
+      "props": {
+        "num": "2",
+        "z0": "50",
+        "ac": "1"
+      }
+    },
+    {
+      "id": "599cac057325",
+      "symbol": "capacitor",
+      "at": [
+        80,
+        50
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "C1",
+      "props": {
+        "value": "1.67p",
+        "ic": "",
+        "esr": "",
+        "esl": "",
+        "q": "",
+        "fq": ""
+      }
+    },
+    {
+      "id": "44f577b7ee1d",
+      "symbol": "inductor",
+      "at": [
+        160,
+        0
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "L1",
+      "props": {
+        "value": "6.13n",
+        "ic": "",
+        "esr": "",
+        "esl": "",
+        "q": "",
+        "fq": ""
+      }
+    },
+    {
+      "id": "8d404de27f5c",
+      "symbol": "sparam2",
+      "at": [
+        280,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "SP1",
+      "props": {
+        "file": "fet_stage.s2p",
+        "z0": "50",
+        "nf": ""
+      }
+    },
+    {
+      "id": "a63fbd5ed978",
+      "symbol": "ground",
+      "at": [
+        0,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "68261803f6c5",
+      "symbol": "ground",
+      "at": [
+        400,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "8a45e9b67e31",
+      "symbol": "ground",
+      "at": [
+        80,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "047730d16d8e",
+      "symbol": "ground",
+      "at": [
+        280,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "19882b4ef4c8",
+      "symbol": "directive",
+      "at": [
+        120,
+        180
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "value": ".ac lin 296 0.1G 6G"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "c728900e265c",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          130,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "ed84f49144ae",
+      "points": [
+        [
+          80,
+          20
+        ],
+        [
+          80,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "1162d582a6b5",
+      "points": [
+        [
+          80,
+          80
+        ],
+        [
+          80,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "93c073c5a075",
+      "points": [
+        [
+          0,
+          80
+        ],
+        [
+          0,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "4ce442cc2ed7",
+      "points": [
+        [
+          190,
+          0
+        ],
+        [
+          240,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "321e55a401c7",
+      "points": [
+        [
+          320,
+          0
+        ],
+        [
+          400,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "ecbd372e0612",
+      "points": [
+        [
+          280,
+          30
+        ],
+        [
+          280,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "a48b18cfefd7",
+      "points": [
+        [
+          400,
+          80
+        ],
+        [
+          400,
+          120
+        ]
+      ]
+    }
+  ],
+  "directives": "",
+  "modelFiles": [],
+  "symbols": {
+    "capacitor": {
+      "id": "capacitor",
+      "name": "Capacitor",
+      "category": "Passives",
+      "refPrefix": "C",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              -4
+            ],
+            [
+              12,
+              -4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              4
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Capacitance",
+          "default": "100n",
+          "unit": "F",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial voltage",
+          "default": "",
+          "unit": "V",
+          "numeric": true
+        },
+        {
+          "key": "esr",
+          "label": "Series resistance ESR, blank for 0",
+          "default": "",
+          "unit": "Ω",
+          "numeric": true
+        },
+        {
+          "key": "esl",
+          "label": "Series inductance ESL, blank for 0",
+          "default": "",
+          "unit": "H",
+          "numeric": true
+        },
+        {
+          "key": "q",
+          "label": "Q, in the place of ESR",
+          "default": "",
+          "unit": "",
+          "numeric": true
+        },
+        {
+          "key": "fq",
+          "label": "Frequency of that Q, blank for all",
+          "default": "",
+          "unit": "Hz",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "directive": {
+      "id": "directive",
+      "name": "Analysis directive",
+      "category": "Analysis",
+      "refPrefix": "DIR",
+      "pinless": true,
+      "description": "A line that says what to simulate, such as .ac dec 20 10 1Meg. Double-click it to choose the analysis and fill in its values.",
+      "labelAt": [
+        20,
+        0
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -10,
+            -8
+          ],
+          "size": [
+            20,
+            16
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            -3,
+            0
+          ],
+          "r": 3,
+          "start": 0,
+          "span": 180
+        },
+        {
+          "type": "arc",
+          "center": [
+            3,
+            0
+          ],
+          "r": 3,
+          "start": 180,
+          "span": 180
+        }
+      ],
+      "pins": [],
+      "props": [
+        {
+          "key": "value",
+          "label": "Directive",
+          "default": "",
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{value}"
+      }
+    },
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "inductor": {
+      "id": "inductor",
+      "name": "Inductor",
+      "category": "Passives",
+      "refPrefix": "L",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            -5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            5.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "arc",
+          "center": [
+            0,
+            15.0
+          ],
+          "r": 5.0,
+          "start": 90,
+          "span": -180
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Inductance",
+          "default": "10u",
+          "unit": "H",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ic",
+          "label": "Initial current",
+          "default": "",
+          "unit": "A",
+          "numeric": true
+        },
+        {
+          "key": "esr",
+          "label": "Series resistance ESR, blank for 0",
+          "default": "",
+          "unit": "Ω",
+          "numeric": true
+        },
+        {
+          "key": "esl",
+          "label": "Series inductance ESL, blank for 0",
+          "default": "",
+          "unit": "H",
+          "numeric": true
+        },
+        {
+          "key": "q",
+          "label": "Q, in the place of ESR",
+          "default": "",
+          "unit": "",
+          "numeric": true
+        },
+        {
+          "key": "fq",
+          "label": "Frequency of that Q, blank for all",
+          "default": "",
+          "unit": "Hz",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}[ IC={ic}]"
+      }
+    },
+    "rfport": {
+      "id": "rfport",
+      "name": "RF port",
+      "category": "RF",
+      "refPrefix": "P",
+      "description": "Source and termination with reference impedance Z0, for S-parameter analysis.",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              0
+            ],
+            [
+              -10,
+              3.5
+            ],
+            [
+              -8,
+              6.06
+            ],
+            [
+              -6,
+              7
+            ],
+            [
+              -4,
+              6.06
+            ],
+            [
+              -2,
+              3.5
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              -3.5
+            ],
+            [
+              4,
+              -6.06
+            ],
+            [
+              6,
+              -7
+            ],
+            [
+              8,
+              -6.06
+            ],
+            [
+              10,
+              -3.5
+            ],
+            [
+              12,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "RF",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "ref",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "num",
+          "label": "Port number",
+          "default": "1",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "ac",
+          "label": "AC magnitude",
+          "default": "1",
+          "unit": "V",
+          "numeric": true
+        }
+      ],
+      "netlist": {
+        "spice": "R{refdes} {n1} {refdes}_s {z0}\nV{refdes} {refdes}_s {n2}[ AC {ac}]"
+      }
+    },
+    "sparam2": {
+      "id": "sparam2",
+      "name": "S-parameter 2-port",
+      "category": "S-Parameters",
+      "refPrefix": "SP",
+      "description": "Data-defined 2-port from a Touchstone .s2p file; pin 3 is the common reference. For the custom solver (no SPICE line).",
+      "labelAt": [
+        0,
+        -22
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -20,
+            -14
+          ],
+          "size": [
+            40,
+            28
+          ],
+          "fill": false
+        },
+        {
+          "type": "text",
+          "at": [
+            0,
+            0
+          ],
+          "text": "S2P",
+          "size": 9,
+          "anchor": "c"
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              14
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -40,
+              0
+            ],
+            [
+              -20,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              40,
+              0
+            ],
+            [
+              20,
+              0
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -40,
+            0
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            40,
+            0
+          ]
+        },
+        {
+          "number": 3,
+          "name": "gnd",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "file",
+          "label": "Touchstone file (.s2p)",
+          "default": "",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "nf",
+          "label": "Noise figure (blank = from the file)",
+          "default": "",
+          "unit": "dB",
+          "numeric": true
+        }
+      ],
+      "netlist": {}
+    }
+  }
+}
