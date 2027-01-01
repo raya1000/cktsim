@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QPlainTextE
 from ..core.analysis import simulate
 from ..core.errors import Cancelled, SimulationError
 from ..core.spice import EXTENSIONS, NetlistError, read_netlist, read_text
-from .common import ABOUT, APP_NAME, Progress
+from .common import ABOUT, APP_NAME, WINDOW_NAME, Progress
 from .results import ResultsPanel
 
 FILE_FILTER = f"SPICE netlists ({' '.join('*' + e for e in EXTENSIONS)});;All files (*)"
@@ -85,7 +85,7 @@ class NetlistWindow(QMainWindow):
         self._name()
 
     def _name(self) -> None:
-        self.setWindowTitle(f"{self.path.name if self.path else 'Untitled'}[*] — {APP_NAME}")
+        self.setWindowTitle(f"{self.path.name if self.path else 'Untitled'}[*] — {WINDOW_NAME}")
         self._show_position()
 
     def _show_position(self) -> None:

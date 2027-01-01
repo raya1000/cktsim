@@ -19,7 +19,7 @@ def window(qtbot, lib):
 
 
 def test_simulate_plots_in_the_same_window(window):
-    assert "Circuit Simulator" in window.windowTitle()
+    assert window.windowTitle() == f"rc_lowpass.schx[*] — Circuit Simulator {__version__}"
     window.act_simulate.trigger()  # what F9 does
     assert window.results.ac.shown() == ["IN", "OUT"]
     assert len(window.results.ac.left.listDataItems()) == 2

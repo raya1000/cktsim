@@ -7,6 +7,8 @@ Draw a circuit, say what to simulate, and press **F9**.
 - **Windows program:** double-click `cktsim.exe`. Nothing else needs installing. The first start can take several seconds. The program is not signed, so Windows may show a "Windows protected your PC" message; choose **More info**, then **Run anyway**, if you trust where the file came from.
 - **One Python file:** with Python 3.11 or later, run `python -m pip install PySide6 numpy scipy pyqtgraph` once, then `python cktsim_app.py`.
 
+The title bar shows the revision number after the program's name. **Help > About** also gives its date.
+
 ## Draw a circuit
 
 1. Click a part in the **Symbols** list, then click on the canvas. Press **R** to rotate, **Esc** to stop placing.

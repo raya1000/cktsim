@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
+from cktsim import __version__
 from cktsim.ui import netlist_window
 from cktsim.ui.main_window import SimulatorWindow
 from cktsim.ui.netlist_window import NetlistWindow
@@ -23,7 +24,7 @@ def window(qtbot, tmp_path):
 
 
 def test_opens_and_simulates(window):
-    assert "rc.cir" in window.windowTitle() and "Circuit Simulator" in window.windowTitle()
+    assert window.windowTitle() == f"rc.cir[*] — Circuit Simulator {__version__}"
     window.act_simulate.trigger()
     assert window.results.ac.shown() == ["in", "out"]
     out = window.results.results.ac.voltages["out"]

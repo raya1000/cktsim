@@ -31,7 +31,7 @@ from ..library import add_symbols
 from .attenuator import AttenuatorWizard
 from .blocks import Blocks
 from .bom import show_bom
-from .common import ABOUT, APP_NAME, Progress
+from .common import ABOUT, APP_NAME, WINDOW_NAME, Progress
 from .design_import import DesignImport
 from .directives import Directives
 from .filters import FilterWizard
@@ -248,7 +248,7 @@ class SimulatorWindow(MainWindow):
         return SymbolMode(CKTSIM.id, CKTSIM.name, frozenset([*PARTS, DIRECTIVE, BLOCK])), GENERAL
 
     def setWindowTitle(self, title: str) -> None:  # noqa: N802 (Qt name)
-        super().setWindowTitle(title.replace(EDITOR_NAME, APP_NAME))
+        super().setWindowTitle(title.replace(EDITOR_NAME, WINDOW_NAME))
 
     def reload_library(self) -> None:
         super().reload_library()  # reads schemcap's and the user's symbols only
