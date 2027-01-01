@@ -19,6 +19,7 @@ The zip also has the user guide and sixteen example schematics and four example 
 - A filter wizard: Butterworth and Chebyshev LC filters, lowpass, highpass, bandpass or bandstop, as a pi or T, with exact or standard 1%, 2% and 5% values, placed on the schematic
 - A transmission line wizard for microstrip and stripline, single and coupled: the dimensions from the impedance or the impedance from the dimensions, the length from the angle or the angle from the length, and the loss, placed on the schematic with its substrate
 - Designs from the RF Filter Designer and the Diplexer (`.schx`) added to the open schematic
+- Standard 1%, 2% or 5% values for all resistors, inductors and capacitors of a schematic, with exemptions for critical parts
 - A bill of materials with part names, values and references, as text to copy or a `.csv` file
 - Analysis directives made by filling in a form, and shown on the schematic
 - A cursor that reads every curve under the mouse, and six markers set by frequency, time or level
