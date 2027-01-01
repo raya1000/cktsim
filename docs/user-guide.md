@@ -374,6 +374,19 @@ A parameter can set several parts at once. `examples/attenuator_values.schx` has
 2. Edit it, and choose **New Block from Schematic** again with the same name. The same values are ticked as before. This also draws the box anew.
 3. Blocks already placed keep the earlier circuit. Open the schematic that has them and choose **Library > Update Placed Blocks**. Values you typed on a copy stay. If pins have moved, reconnect the wires.
 
+## Use standard values in the whole schematic
+
+1. Choose **Tools > Standard Values**.
+2. For the resistors, the inductors and the capacitors, choose **Exact**, **Standard 1%** (E96), **Standard 2%** (E48) or **Standard 5%** (E24).
+3. Tick **Exempt** beside each critical part that must keep its exact value. The list shows the value each part will have and how far it is from the exact one.
+4. Click **Apply to Schematic**. The simulation, the netlist and the bill of materials use the values that the schematic then shows.
+
+- **Exact values are remembered**, and saved with the schematic. To go back, choose **Exact**. To try another series, choose it: the rounding starts from the exact value again. One **Undo** also takes the whole change back.
+- **Exemptions are remembered** too, until you remove the tick.
+- **Parts you add or change later** are not rounded by themselves. Open the window again and click **Apply to Schematic**. A value you type over a rounded one becomes that part's exact value.
+- **Parts that a wizard placed with standard values** have those as their exact values. To be able to go back to the calculated ones, choose **Exact** in the wizard and round here.
+- **Left as they are:** values that are expressions, such as `{Ra}`, parts with a Touchstone file, and parts inside blocks. To round the parts in a block, open the block's own circuit.
+
 ## List the parts (bill of materials)
 
 Choose **Tools > Bill of Materials**. Each row has the quantity, the component's name, its value and its reference designators.

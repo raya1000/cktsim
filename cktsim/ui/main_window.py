@@ -40,6 +40,7 @@ from .netlist_window import FILE_FILTER as NETLIST_FILTER
 from .netlist_window import is_netlist, show_netlist
 from .node_names import NodeNames
 from .results import ResultsPanel
+from .standardize import choose_standard_values
 from .touchstone_file import add_file_button
 
 
@@ -88,8 +89,10 @@ class SimulatorWindow(MainWindow):
         self.tools_menu.addActions([self.attenuator.action, self.filter.action, self.line_wizard.action])
         self.act_bom = self._action("&Bill of Materials…", lambda: show_bom(self), None,
                                     "List the parts with their values and references, as text or a .csv file")
+        self.act_standard_values = self._action("&Standard Values…", lambda: choose_standard_values(self), None,
+                                                "Round all resistors, inductors and capacitors to standard values, except those you exempt")
         self.tools_menu.addSeparator()
-        self.tools_menu.addAction(self.act_bom)
+        self.tools_menu.addActions([self.act_standard_values, self.act_bom])
         self.menuBar().insertMenu(simulate_menu.menuAction(), self.tools_menu)
         self._number_rf_ports()
         self.placed_directives = Directives(self)
