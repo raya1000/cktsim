@@ -43,7 +43,7 @@ def touchstone(s: SParameters, title: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Network:
     """The S-parameters in a file."""
 

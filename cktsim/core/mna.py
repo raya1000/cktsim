@@ -54,6 +54,8 @@ class System:
         self.start_charge: dict[int, float] = {}  # from capacitors' initial voltages, for "uic"
         self.start_current: dict[int, float] = {}  # branch row -> an inductor's initial current
         self._internal: dict[int, str] = {}  # row -> name of a node inside a device
+        self._states: set[int] = set()  # rows of unknowns that are neither a voltage of a node nor a current
+        self.in_time = False  # the equations are for transient analysis
         self.devices: list = []  # nonlinear devices, see semiconductors.py
         self.ports: list[Port] = []
         self.default_edge = 1e-9  # for a pulse whose rise or fall time is zero
@@ -85,6 +87,12 @@ class System:
         self._internal[row] = name
         return row
 
+    def state(self, name: str) -> int:
+        """Add an unknown, in volts, that only the equations of a part need to know."""
+        row = self.branch(name)
+        self._states.add(row)
+        return row
+
     @property
     def internal_rows(self) -> list[int]:
         return list(self._internal)
@@ -92,7 +100,7 @@ class System:
     def currents(self) -> dict[str, int]:
         """Branch currents by name, with their rows."""
         start = len(self.nets)
-        return {name: start + i for i, name in enumerate(self.branches) if start + i not in self._internal}
+        return {name: start + i for i, name in enumerate(self.branches) if start + i not in self._internal and start + i not in self._states}
 
     # -- stamps ----------------------------------------------------------------
     def add_g(self, row: int, col: int, value: float) -> None:

@@ -451,17 +451,28 @@ A maker's or measured `.s1p` to `.s8p` file can stand for an amplifier, a filter
 3. Connect the ports, and the **gnd** pin, which is the common reference of all ports. It can go to ground or to another node, such as an inductor for a transistor's source lead.
 4. Add an `.ac` line, and RF ports if you want the S-parameters of the whole circuit.
 
-Try `examples/s2p_amplifier.schx`. Its file, `fet_stage.s2p`, was calculated and is not a real device.
+Try `examples/s2p_amplifier.schx` for S-parameters and `examples/s2p_pulse.schx` for a pulse through a filter. Their files were calculated, not measured.
 
 - **Formats:** S-, Y- or Z-parameters as DB, MA or RI, in Touchstone version 1. The usual version 2 keywords are read too, such as `[Reference]` with an impedance for each port. Mixed-mode, H- and G-parameters are not.
 - **Reference impedance:** the one in the file is used. The part's own setting counts only when the file gives none, and the Results tab says when the two differ.
 - **Between the file's frequencies** a smooth curve goes through its points. Sharp resonances need enough points in the file.
 - **Outside the file's frequencies** its first or last values are used, and the Results tab says so. Do not trust that part of the plot.
 - **At DC**, for `.op`, `.dc` and the bias of diodes and transistors, the real part of the file's lowest frequency is used. Keep a part with amplifier data away from bias voltages with capacitors, as on the bench.
-- **Transient analysis does not work** with these parts. cktsim says so and stops.
+- **Transient analysis** uses a model in time that cktsim fits to the file; see below.
 - **Noise:** noise data in the file and the **Noise figure** setting are not used.
 - **In a block**, the file is looked for in the folder of the schematic that uses the block.
 - **An exported SPICE netlist** has a comment in the place of the part, because SPICE has no such part.
+
+### S-parameter parts in transient analysis
+
+A file says what a part does at each frequency, not in time. For a `.tran` line cktsim finds a sum of decaying responses (poles) that has the same S-parameters, and simulates that. The Results tab says how many poles it took and how far the model is from the file at worst: 0.001 is very good, and 0.05 is 5% of a full reflection. When nothing comes within 0.1, the run stops with a message.
+
+- **The file should cover the signal.** A pulse with a rise time of 1 ns has content to about 350 MHz, and sharp corners have more. Above the file's highest frequency the model is a guess.
+- **Low frequencies matter too.** The operating point, slow edges and the level of a long pulse need data near 0 Hz. Below the file's lowest frequency the model continues its curves, so the DC level can differ from that of `.op` and `.dc`, which use the lowest frequency itself. An amplifier's file says nothing about its bias or supply.
+- **Enough points:** the phase should turn by less than about 90 degrees from one frequency to the next. Long cables need closely spaced points, and at most about 80 turns over the whole range can be modeled.
+- **A passive part stays passive.** The model never gives back more power than it gets, so it cannot make a circuit oscillate by itself. The model of an amplifier can oscillate with some loads, as an amplifier can.
+- **Files with many ports or much noise** can take some seconds to model. That happens once for each file, until it changes.
+- **An amplifier never clips** here, because S-parameters are for small signals.
 
 ## Limits
 

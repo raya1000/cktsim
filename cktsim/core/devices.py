@@ -25,6 +25,7 @@ from . import junctions
 from .errors import SimulationError
 from .mna import GROUND, Port, System
 from .planar import LIGHT, Microstrip, Shape, Stripline, series_and_shunt
+from .rational import fit
 from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet, Switch, SwitchLaw
 from .touchstone import Network, read_network
 from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
@@ -815,6 +816,7 @@ def microstrip_radial_stub(el: Element, s: System) -> None:
 
 # -- measured parts --------------------------------------------------------------------
 MOST_PORTS = 8  # of schemcap's symbols
+WORST_FIT = 0.1
 
 
 @dataclass(frozen=True)
@@ -847,7 +849,11 @@ def s_parameter_part(el: Element, s: System) -> None:
         s.notes.append(f"{el.refdes}: {Path(name).name} has a reference impedance of "
                        f"{', '.join(f'{z:g}' for z in dict.fromkeys(z0))} Ω. That is used, and not the {typed:g} Ω of the part.")
     s.measured.append(Measured(el.refdes, Path(name).name, network))
+    ends = [(node, common) for node in pins]
     amps = [_port_current(s, el.refdes if count == 1 else f"{el.refdes} pin {n}", node, common) for n, node in enumerate(pins, 1)]
+    if s.in_time:
+        _waves_in_time(el, s, network, z0, ends, amps)
+        return
     cache: dict[str, np.ndarray] = {}
 
     def waves(freqs: np.ndarray) -> np.ndarray:
@@ -865,6 +871,33 @@ def s_parameter_part(el: Element, s: System) -> None:
             s.add_still(row, pin, own - still[i, j])
             s.add_still(row, common, still[i, j] - own)
             s.add_still(row, amp, -z0[j] * (own + still[i, j]))
+
+
+def _waves_in_time(el: Element, s: System, network: Network, z0: np.ndarray, ends: list[tuple[int, int]], amps: list[int]) -> None:
+    """The same equations with the model of :mod:`rational`, whose states follow the wave V(j) + z(j) I(j) at their port."""
+    model = fit(network)
+    if model.error > WORST_FIT:
+        raise SimulationError(f"{el.refdes}: transient analysis needs a model in time of the file's S-parameters, and the best one is off by "
+                              f"{model.error:.2g}. The file may have too few frequencies, or data that no real part can have.")
+    scale = np.sqrt(np.divide.outer(z0, z0))
+    speeds = np.abs(model.a).max(axis=1, initial=0.0)  # each row is divided by its own, so that all are in volts
+    waves = [((plus, 1.0), (minus, -1.0), (amp, z)) for (plus, minus), amp, z in zip(ends, amps, z0, strict=True)]
+    for j, wave in enumerate(waves):
+        states = [s.state(f"{el.refdes} state {j + 1}.{k + 1}") for k in range(model.order)]
+        for k, row in enumerate(states):
+            s.add_c(row, row, 1 / speeds[k])
+            for m in np.flatnonzero(model.a[k]):
+                s.add_g(row, states[m], -model.a[k, m] / speeds[k])
+            for col, factor in wave:
+                s.add_g(row, col, -factor * model.b[k] / speeds[k])
+        for i, out in enumerate(amps):
+            for k, row in enumerate(states):
+                s.add_g(out, row, -scale[i, j] * model.c[i, j, k])
+            for col, factor in wave:
+                s.add_g(out, col, -scale[i, j] * model.d[i, j] * factor)
+    for (plus, minus), amp, z in zip(ends, amps, z0, strict=True):
+        for col, factor in ((plus, 1.0), (minus, -1.0), (amp, -z)):
+            s.add_g(amp, col, factor)
 
 
 for _count in range(1, MOST_PORTS + 1):
