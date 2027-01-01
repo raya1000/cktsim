@@ -94,7 +94,8 @@ substrate on the schematic.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
 
 **Touchstone data in a circuit.** Place an **S-parameter** part with 1 to 8 ports and
-choose its `.sNp` file. Try `examples/s2p_amplifier.schx`.
+choose its `.sNp` file. It works in AC and transient analysis. Try
+`examples/s2p_amplifier.schx` and `examples/s2p_pulse.schx`.
 
 **Markers and cursor.** Move the mouse over a plot to read its curves. Type a
 frequency, a time or a level such as `OUT=-3` in the boxes M1 to M6 to place

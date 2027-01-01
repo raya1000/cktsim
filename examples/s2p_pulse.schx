@@ -1,0 +1,838 @@
+{
+  "format": "schemcap-schematic",
+  "version": 1,
+  "title": "Pulse through a lowpass filter from a Touchstone file",
+  "components": [
+    {
+      "id": "03117bf9e197",
+      "symbol": "vpulse",
+      "at": [
+        0,
+        40
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "V1",
+      "props": {
+        "v1": "0",
+        "v2": "2",
+        "td": "5n",
+        "tr": "1n",
+        "tf": "1n",
+        "pw": "30n",
+        "per": "200n"
+      }
+    },
+    {
+      "id": "a0216e062752",
+      "symbol": "resistor",
+      "at": [
+        80,
+        0
+      ],
+      "rotation": 90,
+      "mirror": false,
+      "refdes": "R1",
+      "props": {
+        "value": "50"
+      }
+    },
+    {
+      "id": "939e69168b00",
+      "symbol": "sparam2",
+      "at": [
+        200,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "SP1",
+      "props": {
+        "file": "lowpass.s2p",
+        "z0": "50",
+        "nf": ""
+      }
+    },
+    {
+      "id": "6f7b517c1a1e",
+      "symbol": "resistor",
+      "at": [
+        320,
+        30
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "R2",
+      "props": {
+        "value": "50"
+      }
+    },
+    {
+      "id": "233bd8924ae5",
+      "symbol": "ground",
+      "at": [
+        0,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "34491d1ff1ca",
+      "symbol": "ground",
+      "at": [
+        200,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "5d0e24e02b78",
+      "symbol": "ground",
+      "at": [
+        320,
+        120
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {}
+    },
+    {
+      "id": "703e32a985cb",
+      "symbol": "netlabel",
+      "at": [
+        110,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "net": "IN"
+      }
+    },
+    {
+      "id": "22d78f0edf3c",
+      "symbol": "netlabel",
+      "at": [
+        320,
+        0
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "net": "OUT"
+      }
+    },
+    {
+      "id": "f002fb353ae8",
+      "symbol": "directive",
+      "at": [
+        80,
+        180
+      ],
+      "rotation": 0,
+      "mirror": false,
+      "refdes": "",
+      "props": {
+        "value": ".tran 0.1n 80n"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "7db38e4e2cb6",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          50,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "c3bcb65d5659",
+      "points": [
+        [
+          110,
+          0
+        ],
+        [
+          160,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "c38453f69df4",
+      "points": [
+        [
+          240,
+          0
+        ],
+        [
+          320,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "00df518bcf93",
+      "points": [
+        [
+          0,
+          80
+        ],
+        [
+          0,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "ebe7444cd375",
+      "points": [
+        [
+          200,
+          30
+        ],
+        [
+          200,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "273fa109d557",
+      "points": [
+        [
+          320,
+          60
+        ],
+        [
+          320,
+          120
+        ]
+      ]
+    }
+  ],
+  "directives": "",
+  "modelFiles": [],
+  "symbols": {
+    "directive": {
+      "id": "directive",
+      "name": "Analysis directive",
+      "category": "Analysis",
+      "refPrefix": "DIR",
+      "pinless": true,
+      "description": "A line that says what to simulate, such as .ac dec 20 10 1Meg. Double-click it to choose the analysis and fill in its values.",
+      "labelAt": [
+        20,
+        0
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -10,
+            -8
+          ],
+          "size": [
+            20,
+            16
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "arc",
+          "center": [
+            -3,
+            0
+          ],
+          "r": 3,
+          "start": 0,
+          "span": 180
+        },
+        {
+          "type": "arc",
+          "center": [
+            3,
+            0
+          ],
+          "r": 3,
+          "start": 180,
+          "span": 180
+        }
+      ],
+      "pins": [],
+      "props": [
+        {
+          "key": "value",
+          "label": "Directive",
+          "default": "",
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{value}"
+      }
+    },
+    "ground": {
+      "id": "ground",
+      "name": "Ground",
+      "category": "Other",
+      "refPrefix": "#GND",
+      "kind": "ground",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              10
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -7,
+              15
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -2,
+              20
+            ],
+            [
+              2,
+              20
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "GND",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [],
+      "netlist": {}
+    },
+    "netlabel": {
+      "id": "netlabel",
+      "name": "Net label",
+      "category": "Other",
+      "refPrefix": "#LBL",
+      "kind": "label",
+      "description": "Gives a net a name; same-named labels are connected.",
+      "labelAt": [
+        4,
+        0
+      ],
+      "graphics": [
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 2,
+          "fill": true
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            0
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "net",
+          "label": "Net name",
+          "default": "OUT",
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {}
+    },
+    "resistor": {
+      "id": "resistor",
+      "name": "Resistor",
+      "category": "Passives",
+      "refPrefix": "R",
+      "labelAt": [
+        14,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -30
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -20
+            ],
+            [
+              6,
+              -16.67
+            ],
+            [
+              -6,
+              -10
+            ],
+            [
+              6,
+              -3.33
+            ],
+            [
+              -6,
+              3.33
+            ],
+            [
+              6,
+              10
+            ],
+            [
+              -6,
+              16.67
+            ],
+            [
+              0,
+              20
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            0,
+            -30
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "value",
+          "label": "Resistance",
+          "default": "1k",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} {value}"
+      }
+    },
+    "sparam2": {
+      "id": "sparam2",
+      "name": "S-parameter 2-port",
+      "category": "S-Parameters",
+      "refPrefix": "SP",
+      "description": "Data-defined 2-port from a Touchstone .s2p file; pin 3 is the common reference. For the custom solver (no SPICE line).",
+      "labelAt": [
+        0,
+        -22
+      ],
+      "graphics": [
+        {
+          "type": "rect",
+          "at": [
+            -20,
+            -14
+          ],
+          "size": [
+            40,
+            28
+          ],
+          "fill": false
+        },
+        {
+          "type": "text",
+          "at": [
+            0,
+            0
+          ],
+          "text": "S2P",
+          "size": 9,
+          "anchor": "c"
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              14
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -40,
+              0
+            ],
+            [
+              -20,
+              0
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              40,
+              0
+            ],
+            [
+              20,
+              0
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "1",
+          "at": [
+            -40,
+            0
+          ]
+        },
+        {
+          "number": 2,
+          "name": "2",
+          "at": [
+            40,
+            0
+          ]
+        },
+        {
+          "number": 3,
+          "name": "gnd",
+          "at": [
+            0,
+            30
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "file",
+          "label": "Touchstone file (.s2p)",
+          "default": "",
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "z0",
+          "label": "Reference impedance",
+          "default": "50",
+          "unit": "Ω",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "nf",
+          "label": "Noise figure (blank = from the file)",
+          "default": "",
+          "unit": "dB",
+          "numeric": true
+        }
+      ],
+      "netlist": {}
+    },
+    "vpulse": {
+      "id": "vpulse",
+      "name": "Voltage source, pulse",
+      "category": "Sources",
+      "refPrefix": "V",
+      "labelAt": [
+        24,
+        -10
+      ],
+      "graphics": [
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              -40
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        },
+        {
+          "type": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "r": 20,
+          "fill": false
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              -12,
+              6
+            ],
+            [
+              -6,
+              6
+            ],
+            [
+              -6,
+              -6
+            ],
+            [
+              4,
+              -6
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              12,
+              6
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              6,
+              -30
+            ],
+            [
+              12,
+              -30
+            ]
+          ]
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              9,
+              -33
+            ],
+            [
+              9,
+              -27
+            ]
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "number": 1,
+          "name": "+",
+          "at": [
+            0,
+            -40
+          ]
+        },
+        {
+          "number": 2,
+          "name": "-",
+          "at": [
+            0,
+            40
+          ]
+        }
+      ],
+      "props": [
+        {
+          "key": "v1",
+          "label": "Initial value",
+          "default": "0",
+          "unit": "V",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "v2",
+          "label": "Pulsed value",
+          "default": "5",
+          "unit": "V",
+          "numeric": true,
+          "required": true,
+          "show": true
+        },
+        {
+          "key": "td",
+          "label": "Delay",
+          "default": "0",
+          "unit": "s",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "tr",
+          "label": "Rise time",
+          "default": "1n",
+          "unit": "s",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "tf",
+          "label": "Fall time",
+          "default": "1n",
+          "unit": "s",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "pw",
+          "label": "Pulse width",
+          "default": "0.5m",
+          "unit": "s",
+          "numeric": true,
+          "required": true
+        },
+        {
+          "key": "per",
+          "label": "Period",
+          "default": "1m",
+          "unit": "s",
+          "numeric": true,
+          "required": true,
+          "show": true
+        }
+      ],
+      "netlist": {
+        "spice": "{refdes} {n1} {n2} PULSE({v1} {v2} {td} {tr} {tf} {pw} {per})"
+      }
+    }
+  }
+}

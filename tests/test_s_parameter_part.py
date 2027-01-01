@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from ngspice import ac, needs_ngspice
+from ngspice import ac, needs_ngspice, tran
 from schemcap.core import fileio
 from schemcap.core.edits import place_component
 from schemcap.core.netlist import Circuit, Element, Net, build_circuit
@@ -14,7 +14,8 @@ from cktsim.core.block_maker import choose, terminals
 from cktsim.core.block_maker import make as make_block
 from cktsim.core.directives import collected
 from cktsim.core.errors import SimulationError
-from cktsim.core.touchstone import parse_touchstone, touchstone
+from cktsim.core.rational import fit
+from cktsim.core.touchstone import Network, parse_touchstone, read_network, touchstone
 from cktsim.ui import touchstone_file
 from cktsim.ui.main_window import SimulatorWindow
 
@@ -206,15 +207,12 @@ def test_notes_about_the_frequency_range(make, tmp_path):
 
 
 def test_what_cannot_be_simulated(make, tmp_path):
-    setting = measured(make, tmp_path, INSIDE, ".ac lin 5 1G 2G", "ab")
-    rows = [port(1, "a"), port(2, "b"), ("sparam2", "SP1", ["a", "b", "0"], setting)]
-    with pytest.raises(SimulationError, match="SP1: transient analysis cannot use"):
-        simulate(make(rows, ".tran 1n 10n"), tmp_path)
+    rows = [port(1, "a"), port(2, "b")]
     for name, said in (("", "SP1: choose its Touchstone file"), ("none.s2p", "SP1: could not read"),
                        ("part.s3p", "has the data of 3 ports")):
         (tmp_path / "part.s3p").write_text("")
         with pytest.raises(SimulationError, match=said):
-            simulate(make([*rows[:2], ("sparam2", "SP1", ["a", "b", "0"], {"file": name})], ".ac lin 1 1G 1G"), tmp_path)
+            simulate(make([*rows, ("sparam2", "SP1", ["a", "b", "0"], {"file": name})], ".ac lin 1 1G 1G"), tmp_path)
 
 
 def test_a_changed_file_is_read_again(make, tmp_path):
@@ -235,6 +233,111 @@ def test_in_a_block_the_file_is_by_the_schematic(lib):
     got = simulate(Circuit("t", [block, *ports], {n: Net(n) for n in "ab0"}, ".ac lin 296 0.1G 6G"), Path("examples")).s
     want = simulate(build_circuit(collected(sch, lib), lib), Path("examples")).s
     np.testing.assert_allclose(got.values, want.values, rtol=1e-9)
+
+
+# -- in transient analysis ------------------------------------------------------------------------
+PULSE = ("vpulse", "V1", ["in", "0"], {"v1": "0", "v2": "1", "td": "1n", "tr": "0.2n", "tf": "0.2n", "pw": "5n", "per": "100n"})
+
+
+@needs_ngspice
+@pytest.mark.parametrize("sweep, poles", [(".ac lin 201 0 10G", "above 10 GHz"), (".ac lin 100 0.1G 10G", "below 100 MHz and above 10 GHz")])
+def test_pulse_against_the_circuit_itself_in_ngspice(make, tmp_path, sweep, poles):
+    around = [PULSE, ("resistor", "R8", ["in", "a"], {"value": "30"}), ("capacitor", "C9", ["b", "out"], {"value": "4p"}),
+              ("resistor", "R9", ["out", "0"], {"value": "300"}), ("resistor", "R7", ["b", "0"], {"value": "100"})]
+    setting = measured(make, tmp_path, INSIDE, sweep, "ab")
+    line = ".tran 10p 12n 0 20p"
+    got = simulate(make([*around, ("sparam2", "SP1", ["a", "b", "0"], setting)], line), tmp_path)
+    times, want = tran(make([*around, *INSIDE], line), tmp_path)
+    for net in ("a", "b", "out"):
+        np.testing.assert_allclose(got.tran.voltages[net], np.interp(got.tran.times, times, want[net]), atol=2e-3)
+    assert not any("state" in name for name in got.tran.currents) and "SP1 pin 1" in got.tran.currents
+    (note,) = got.notes
+    assert "2 poles" in note and poles in note
+
+
+@needs_ngspice
+def test_with_a_diode_and_a_lifted_common_pin(make, tmp_path):
+    passive = INSIDE[:3]
+    lead = ("resistor", "R5", ["e", "0"], {"value": "5"})
+    lifted = [(k, r, ["e" if n == "0" else n for n in nets], p) for k, r, nets, p in passive]
+    around = [("vsin", "V1", ["in", "0"], {"offset": "0.5", "amplitude": "3", "freq": "300Meg"}), lead,
+              ("resistor", "R8", ["in", "a"], {"value": "50"}), ("diode", "D1", ["b", "0"], {"model": "1N4148"}),
+              ("resistor", "R9", ["b", "0"], {"value": "1k"})]
+    setting = measured(make, tmp_path, passive, ".ac lin 201 0 10G", "ab")
+    line = ".tran 10p 15n 0 20p"
+    got = simulate(make([*around, ("sparam2", "SP1", ["a", "b", "e"], setting)], line), tmp_path).tran
+    times, want = tran(make([*around, *lifted], line), tmp_path)
+    for net in "ab":
+        np.testing.assert_allclose(got.voltages[net], np.interp(got.times, times, want[net]), atol=0.02)
+
+
+def test_a_line_delays_and_reflects(make, tmp_path):
+    """75 ohms, 1 ns, between 50 ohms and an open end, with an edge that the file covers."""
+    setting = measured(make, tmp_path, [("tline", "T1", ["a", "0", "b", "0"], {"z0": "75", "td": "1n"})], ".ac lin 501 0 5G", "ab")
+    edge = (PULSE[0], "V1", ["in", "0"], {**PULSE[3], "tr": "0.5n", "tf": "0.5n", "pw": "50n"})
+    got = simulate(make([edge, ("resistor", "R1", ["in", "a"], {"value": "50"}), ("sparam2", "SP1", ["a", "b", "0"], setting),
+                         ("resistor", "R2", ["b", "0"], {"value": "1Meg"})], ".tran 10p 8n"), tmp_path).tran
+    volts = np.interp([1.9e-9, 3.2e-9, 5.2e-9, 7.2e-9], got.times, got.voltages["b"])
+    first = 2 * 75 / 125  # doubled by the open end; what comes back from the source is a fifth of it, inverted
+    np.testing.assert_allclose(volts, [0, first, first * 0.8, first * 0.84], atol=0.01)
+
+
+@pytest.mark.parametrize("count, seed", [(1, 1), (2, 2), (3, 3), (4, 4)])
+def test_the_model_of_noisy_passive_data_is_passive(count, seed):
+    """Random circuits with sharp resonances, measured with errors."""
+    rng = np.random.default_rng(seed)
+    f = np.linspace(0.05e9, 6e9, 240)
+    y = np.zeros((len(f), count, count), complex)
+    for _ in range(4):  # series RLC branches between mixes of the ports
+        mix, f0, q = rng.normal(size=count), rng.uniform(0.5e9, 8e9), rng.uniform(3, 20)
+        y += np.outer(mix, mix) / (1 + 1j * q * (f / f0 - f0 / f))[:, None, None]
+    s = np.linalg.solve(np.eye(count) + y, np.eye(count) - y)
+    s = s + 2e-3 * (rng.normal(size=s.shape) + 1j * rng.normal(size=s.shape))
+    model = fit(Network(f, s, None))
+    assert np.all(model.poles.real < 0) and model.error < 0.05
+    wide = np.concatenate([np.linspace(0, 20e9, 20001), np.geomspace(1e3, 1e13, 2000)])
+    assert np.linalg.norm(model.at(wide), 2, axis=(1, 2)).max() <= 1 + 1e-6
+
+
+def test_lossless_surroundings_do_not_make_it_ring_up(make, tmp_path):
+    """A nearly lossless file between inductors: any power from the model would show."""
+    setting = measured(make, tmp_path, [("inductor", "L1", ["a", "b"], {"value": "5n"}), ("capacitor", "C1", ["b", "0"], {"value": "2p"})],
+                       ".ac lin 60 0.1G 6G", "ab")
+    got = simulate(make([PULSE, ("inductor", "L8", ["in", "a"], {"value": "20n"}), ("sparam2", "SP1", ["a", "b", "0"], setting),
+                         ("inductor", "L9", ["b", "c"], {"value": "20n"}), ("capacitor", "C9", ["c", "0"], {"value": "3p"})],
+                        ".tran 50p 100n"), tmp_path).tran
+    late = got.times > 50e-9
+    assert np.abs(got.voltages["c"][late]).max() < 1.05 * np.abs(got.voltages["c"][~late]).max()
+
+
+def test_amplifier_in_time(make):
+    """The gain for a sine is the S21 of the example's file, which is matched here by its own reference impedance."""
+    got = simulate(make([("vsin", "V1", ["in", "0"], {"offset": "0", "amplitude": "2", "freq": "1G"}),
+                         ("resistor", "R1", ["in", "a"], {"value": "50"}), ("sparam2", "SP1", ["a", "b", "0"], {"file": "fet_stage.s2p"}),
+                         ("resistor", "R2", ["b", "0"], {"value": "50"})], ".tran 10p 20n 15n 10p"), Path("examples")).tran
+    network = read_network(Path("examples/fet_stage.s2p"), 2)
+    gain = abs(network.at(np.array([1e9]))[0, 1, 0])
+    assert np.ptp(got.voltages["b"]) / 2 == pytest.approx(gain, rel=0.01)
+
+
+def test_parts_that_are_the_same_at_every_frequency(make, tmp_path):
+    setting = write(tmp_path, "# GHz S MA R 50\n1 0 0 1 0 1 0 0 0\n2 0 0 1 0 1 0 0 0")  # a connection
+    got = simulate(make([PULSE, ("resistor", "R1", ["in", "a"], {"value": "50"}), ("sparam2", "SP1", ["a", "b", "0"], setting),
+                         ("resistor", "R2", ["b", "0"], {"value": "150"})], ".tran 10p 4n"), tmp_path).tran
+    assert got.voltages["b"][-1] == pytest.approx(0.75, abs=1e-3)
+
+
+def test_data_that_has_no_model(make, tmp_path):
+    rng = np.random.default_rng(1)
+    setting = write(tmp_path, "# GHz S MA R 50\n" + "\n".join(f"{f} 0.9 {a}" for f, a in enumerate(rng.uniform(0, 360, 60), 1)), "x.s1p")
+    with pytest.raises(SimulationError, match="SP1: transient analysis needs a model"):
+        simulate(make([PULSE, ("resistor", "R1", ["in", "a"], {}), ("sparam1", "SP1", ["a", "0"], setting)], ".tran 10p 4n"), tmp_path)
+
+
+def test_pulse_example(lib):
+    sch, _ = fileio.load("examples/s2p_pulse.schx", lib)
+    got = simulate(build_circuit(collected(sch, lib), lib), Path("examples")).tran
+    assert got.voltages["OUT"].max() == pytest.approx(1.13, abs=0.03)  # a Butterworth filter of this order overshoots by 13%
 
 
 # -- in the window -----------------------------------------------------------------------------

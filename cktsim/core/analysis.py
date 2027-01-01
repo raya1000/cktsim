@@ -24,6 +24,7 @@ from .mna import GROUND as GROUND_ROW
 from .mna import Port, System
 from .models import load_models
 from .parameters import Parameters
+from .rational import fit
 from .sweeps import SEPARATOR, parse_dc, parse_steps, with_part
 from .transient import TranSpan
 from .transient import run as run_transient
@@ -204,13 +205,14 @@ def _natural(net: str) -> list:
 
 
 def _build(circuit: Circuit, folder: Path | None, default_edge: float = 1e-9,
-           models: Iterable[tuple[str, str, float]] = ()) -> System:
+           models: Iterable[tuple[str, str, float]] = (), in_time: bool = False) -> System:
     """The circuit's equations. ``models`` has (model, parameter, value) changes to its models."""
     circuit = with_global_q(circuit)
     _check_supported(circuit)
     _check_grounded(circuit)
     system = System(sorted({net for e in circuit.elements for _n, _name, net in e.pins}, key=_natural), GROUND)
     system.default_edge = default_edge
+    system.in_time = in_time
     system.folder = folder or Path()
     system.models = load_models(circuit.model_files, circuit.directives, folder)
     for change in models:
@@ -238,6 +240,17 @@ def _still_notes(system: System) -> list[str]:
     """Files of measured data seldom start at 0 Hz."""
     return [f"{p.refdes}: {p.file} starts at {_hertz(p.network.freqs[0])}. At DC the real part of its first values is used, "
             "which may be far from the truth." for p in system.measured if p.network.freqs[0] > 0]
+
+
+def _model_notes(system: System) -> list[str]:
+    """What transient analysis makes of S-parameters."""
+    notes = []
+    for p in system.measured:
+        model, (low, high) = fit(p.network), p.network.freqs[[0, -1]]
+        where = f"below {_hertz(low)} and above {_hertz(high)}" if low else f"above {_hertz(high)}"
+        notes.append(f"{p.refdes}: transient analysis uses a model with {model.order} poles, within {max(model.error, 1e-6):.1g} of the "
+                     f"S-parameters in {p.file}. It is a guess {where}.")
+    return notes
 
 
 def _hertz(f: float) -> str:
@@ -402,11 +415,8 @@ def _device_currents(system: System, bias: list[list[np.ndarray]]) -> dict[str, 
 
 def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | None, progress,
                models=()) -> tuple[TranResult, list[str]]:
-    system = _build(circuit, folder, step, models)
-    if system.measured:
-        raise SimulationError(f"{', '.join(p.refdes for p in system.measured)}: transient analysis cannot use S-parameter data, which "
-                              "is known by frequency only. Remove the .tran line, or put a circuit in the place of the part.")
-    notes = _notes(circuit, system)
+    system = _build(circuit, folder, step, models, in_time=True)
+    notes = _notes(circuit, system) + _model_notes(system)
     if not span.use_initial:
         _check_grounded(circuit, dc=True)
         ignored = [e.refdes for e in circuit.elements if e.props.get("ic", "").strip()]
