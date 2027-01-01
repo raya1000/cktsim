@@ -137,12 +137,14 @@ class Wizard:
     def dialog(self) -> WizardDialog | None:
         return self.DIALOG(self.window.library, self.window.doc.schematic, self.window)
 
-    def start(self) -> None:
+    def start(self) -> bool:
+        """Returns whether the circuit was placed."""
         window = self.window
         window.show_schematic()
         window.scene.set_mode(SELECT)
         dialog = self.dialog()
-        if dialog and dialog.exec() and dialog.drawing:
+        done = bool(dialog and dialog.exec() and dialog.drawing)
+        if done:
             window.view.setFocus()  # the Simulation panel does not show new lines while the user is typing in it
             dx, dy = self._free_place(dialog.area)
             ids = window.doc.edit(f"Place {self.NAME.lower()}", lambda s: self.ADD(s, dialog.drawing, dx, dy))
@@ -154,6 +156,7 @@ class Wizard:
                 window.view.ensureVisible(placed)
             window.statusBar().showMessage(f"{self.NAME} placed and selected. Drag it to where it belongs, then wire its ends.", 8000)
         window.view.setFocus()
+        return done
 
     def _free_place(self, area: QRectF) -> tuple[int, int]:
         """How far to move the parts so that they touch nothing, as near the middle of the view as possible."""

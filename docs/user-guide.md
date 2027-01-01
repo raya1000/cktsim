@@ -141,6 +141,8 @@ When something cannot be read, the message names the line and the window selects
 
 The window has two tabs: **Schematic** and **Results**. **F9** opens **Results**. Click a tab to switch, or press **Ctrl+1** for the schematic and **Ctrl+2** for the results. The Simulation and Properties panels stay beside both, so you can change a value and press **F9** again without leaving the plots. The keys and buttons that edit the drawing work only while the schematic is showing.
 
+Starting a new schematic, opening one or importing a design clears the results, so that the Results tab never shows those of another circuit. Press **F9** to simulate the new one.
+
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.
 - **AC:** magnitude in dB relative to 1 V, and phase.
 - **DC sweep:** voltages and currents against the swept source.
@@ -317,6 +319,7 @@ The RF Filter Designer and the Diplexer save their designs as `.schx` files. To 
 - **Names** that the schematic already uses are changed: L1 to L5 become L6 to L10, for example. The window says which. Net labels get an ending such as `_2`, so that two designs are not connected by accident.
 - **Directives and comments** of the design appear below it, selected with it, so deleting the selected design removes them too. An `.ac`, `.tran` or `.dc` line stays out if the schematic has its own, so check that yours covers the design's frequencies.
 - One **Undo** removes the whole design.
+- **The results** of the last simulation are cleared when the design is placed. Press **F9** for new ones.
 
 ### Q in an imported design
 

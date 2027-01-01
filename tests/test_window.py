@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtWidgets import QGraphicsSceneMouseEvent
+from PySide6.QtWidgets import QGraphicsSceneMouseEvent, QMessageBox
 from schemcap.core.edits import place_component, set_properties
 from schemcap.core.model import Schematic
 
@@ -99,6 +99,26 @@ def test_what_needs_the_drawing_shows_it(window):
     window.issues.itemActivated.emit(window.issues.item(0))
     assert window.pages.currentWidget() is window.view
     assert not window.issues_dock.isHidden()
+
+
+@pytest.mark.parametrize("change", [lambda win: win.new_file(), lambda win: win.open_path("examples/rectifier.schx")])
+def test_another_schematic_clears_the_results(window, change):
+    window.simulate()
+    change(window)
+    results = window.results
+    assert results.results is None and results.message.text() == "Press F9 to simulate."
+    assert not results.ac.left.listDataItems() and not any(results.tabs.isTabVisible(i) for i in range(results.tabs.count()))
+
+
+def test_results_stay_when_no_other_schematic_is_opened(window, monkeypatch, tmp_path):
+    monkeypatch.setattr(QMessageBox, "critical", lambda *_a: None)
+    window.simulate()
+    (tmp_path / "x.schx").write_text("no schematic")
+    assert not window.open_path(str(tmp_path / "x.schx"))
+    window._confirm_discard = lambda: False  # Cancel in "save changes?"
+    window.new_file()
+    assert window.results.results and window.results.ac.left.listDataItems()
+    window._confirm_discard = lambda: True
 
 
 def test_an_error_replaces_old_curves(window):
