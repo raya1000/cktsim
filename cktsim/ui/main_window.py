@@ -123,9 +123,10 @@ class SimulatorWindow(MainWindow):
 
         def show_new_drawing(*args, **kwargs):
             replace_drawing(*args, **kwargs)
+            self.results.clear()  # they belong to the old drawing
             self.show_schematic()
 
-        self.doc.replace = show_new_drawing  # for New, Open, Open Recent and a restored drawing
+        self.doc.replace = show_new_drawing  # for New, Open, Open Recent, a block's circuit and a restored drawing
 
     def _choose_symbol(self, sid: str) -> None:
         self.show_schematic()

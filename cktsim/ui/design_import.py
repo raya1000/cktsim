@@ -52,6 +52,12 @@ class DesignImport(Wizard):
     def __init__(self, window):
         super().__init__(window, "&Import Design…", "Add a filter or diplexer design (.schx) to this schematic", "Ctrl+I")
 
+    def start(self) -> bool:
+        done = super().start()
+        if done:
+            self.window.results.clear()  # they are from before the design was added
+        return done
+
     def dialog(self) -> ImportDialog | None:
         window = self.window
         window.directives._apply()  # take in a line typed within the last moment

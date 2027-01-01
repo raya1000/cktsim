@@ -488,11 +488,13 @@ def readable(value: float, unit: str, digits: int = 5) -> str:
 
 
 class ResultsPanel(QWidget):
+    NOTHING_YET = "Press F9 to simulate."
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.results: Results | None = None
         self.title = ""
-        self.message = QLabel("Press F9 to simulate.")
+        self.message = QLabel(self.NOTHING_YET)
         self.message.setWordWrap(True)
         self.tran = WaveformPlots()
         self.ac = ResponsePlots("dBV", "OUT")
@@ -525,6 +527,10 @@ class ResultsPanel(QWidget):
 
     def _runs(self) -> list[tuple[str, Results]]:
         return self.results.runs or [("", self.results)]
+
+    def clear(self) -> None:
+        """For another circuit: as before the first simulation."""
+        self.show_error(self.NOTHING_YET)
 
     def show_error(self, text: str) -> None:
         """Clear everything, so old results are never read as the answer for a changed circuit."""

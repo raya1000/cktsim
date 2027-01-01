@@ -199,6 +199,16 @@ def test_from_the_file_menu_and_undo(window):
     assert window.doc.schematic.to_dict() == before
 
 
+def test_importing_clears_the_results_unless_cancelled(window, monkeypatch):
+    window.simulate()
+    monkeypatch.setattr(ImportDialog, "exec", lambda self: QDialog.Rejected)
+    window.design_import.action.trigger()
+    assert window.results.results and window.results.ac.left.listDataItems()
+    monkeypatch.setattr(ImportDialog, "exec", lambda self: QDialog.Accepted)
+    window.design_import.action.trigger()
+    assert window.results.results is None and not window.results.ac.left.listDataItems()
+
+
 def test_deleting_the_design_leaves_nothing_behind(window, lib):
     """Also not its .ac line, which would clash with the next one."""
     window.directives.text.setPlainText("")
