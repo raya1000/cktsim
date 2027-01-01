@@ -5,7 +5,7 @@ The first public release of cktsim, a circuit simulator with a built-in schemati
 - **Windows:** `cktsim-VERSION-windows.zip`. Unzip it and run `cktsim.exe`; nothing else needs installing. The program is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**, if you trust this page.
 - **Any system with Python 3.11 or later:** `cktsim_app.py`. Run `python -m pip install PySide6 numpy scipy pyqtgraph` once, then `python cktsim_app.py`.
 
-The zip also has the user guide and thirteen example schematics and four example netlists. Start with `rectifier.schx`.
+The zip also has the user guide and fourteen example schematics and four example netlists. Start with `rectifier.schx`.
 
 ## What it does
 
@@ -29,6 +29,7 @@ The zip also has the user guide and thirteen example schematics and four example
 - Resistors, capacitors, inductors, voltage- and current-controlled switches, coupled inductors, transformers, transmission lines, sources, ideal op-amps, diodes, bipolar transistors, MOSFETs and JFETs
 - ESR, ESL and Q for capacitors and inductors, and one Q for all capacitors or all inductors of a design
 - Microstrip and stripline by their dimensions, single and coupled, with loss, and microstrip junctions: open end, gap, step, bends, tee, cross and radial stub
+- S-parameter parts with 1 to 8 ports, from Touchstone files, in AC analysis and S-parameters
 - SPICE `.model` files for diodes and transistors
 
 Results are compared with ngspice, or with formulas, in the automatic tests.
@@ -39,6 +40,7 @@ Results are compared with ngspice, or with formulas, in the automatic tests.
 - Netlists cannot use behavioral sources yet.
 - The built-in device models are approximate. Use the maker's model file for design work.
 - Transmission lines are lossless, except microstrip and stripline in AC analysis, and op-amps are ideal.
+- S-parameter parts do not work in transient analysis, and there is no noise analysis.
 - Sources in a schematic have no AC phase setting.
 - Transient analysis of circuits with many transistors is slow.
 

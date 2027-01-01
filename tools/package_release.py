@@ -58,7 +58,7 @@ def main() -> int:
         z.write(ROOT / "LICENSE", f"{folder}/LICENSE.txt")
         z.write(ROOT / "docs" / "user-guide.md", f"{folder}/user-guide.md")
         z.writestr(f"{folder}/THIRD-PARTY-LICENSES.txt", third_party_licenses())
-        for file in sorted(f for f in (ROOT / "examples").iterdir() if f.suffix in (".schx", ".cir")):
+        for file in sorted(f for f in (ROOT / "examples").iterdir() if f.suffix in (".schx", ".cir", ".s2p")):
             z.write(file, f"{folder}/examples/{file.name}")
     script = Path(shutil.copy(ROOT / "dist" / "cktsim_app.py", out / "cktsim_app.py"))
     sums = "\n".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}" for f in (bundle, script))

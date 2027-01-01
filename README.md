@@ -34,7 +34,7 @@ program with a `.cir` file, and press F9. No schematic is needed. Try
 resistors, capacitors, inductors, potentiometers, switches, controlled switches, crystals,
 transformers, coupled inductors, ideal op-amps, controlled and independent
 sources, RF ports, transmission lines, stubs, coupled line pairs, single and coupled
-microstrip and stripline, microstrip junctions, diodes,
+microstrip and stripline, microstrip junctions, S-parameter data from Touchstone files, diodes,
 bipolar transistors, MOSFETs and JFETs. Other parts can be drawn, and Simulate
 names them as not supported yet. The Symbols list shows only the supported
 parts; set "Symbols for" to General to see them all. See the [user guide](docs/user-guide.md).
@@ -92,6 +92,9 @@ substrate on the schematic.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
 They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
+
+**Touchstone data in a circuit.** Place an **S-parameter** part with 1 to 8 ports and
+choose its `.sNp` file. Try `examples/s2p_amplifier.schx`.
 
 **Markers and cursor.** Move the mouse over a plot to read its curves. Type a
 frequency, a time or a level such as `OUT=-3` in the boxes M1 to M6 to place

@@ -15,6 +15,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations, pairwise
+from pathlib import Path
 
 import numpy as np
 from schemcap.core.netlist import Element
@@ -25,6 +26,7 @@ from .errors import SimulationError
 from .mna import GROUND, Port, System
 from .planar import LIGHT, Microstrip, Shape, Stripline, series_and_shunt
 from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet, Switch, SwitchLaw
+from .touchstone import Network, read_network
 from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
 
 
@@ -809,6 +811,64 @@ def microstrip_radial_stub(el: Element, s: System) -> None:
     s.add_still_c(i, i, -found.series)
     s.add_still(v, i, -1.0)
     s.add_still_c(v, v, found.shunt)
+
+
+# -- measured parts --------------------------------------------------------------------
+MOST_PORTS = 8  # of schemcap's symbols
+
+
+@dataclass(frozen=True)
+class Measured:
+    """What the notes say about a part with a Touchstone file."""
+    refdes: str
+    file: str
+    network: Network
+
+
+def s_parameter_part(el: Element, s: System) -> None:
+    """Ports 1 to N against a common reference, the last pin, as a Touchstone file describes them.
+
+    The wave that leaves port i is the sum of S(i,j) times the wave that enters port j. With voltages and
+    currents that is V(i) - z(i) I(i) = sum of S(i,j) sqrt(z(i) / z(j)) (V(j) + z(j) I(j)), which
+    holds for every S, where Y- or Z-parameters may not exist.
+    """
+    *pins, common = nodes(el, s)
+    count = len(pins)
+    name = el.props.get("file", "").strip().strip('"')
+    if not name:
+        raise SimulationError(f"{el.refdes}: choose its Touchstone file (.s{count}p).")
+    try:
+        network = read_network((s.folder / name.replace("\\", "/")).expanduser(), count)
+    except SimulationError as exc:
+        raise SimulationError(f"{el.refdes}: {exc}") from exc
+    typed = positive(el, "z0") if el.props.get("z0", "").strip() else None
+    z0 = np.array(network.z0 or [typed or 50.0] * count)
+    if typed and np.any(z0 != typed):
+        s.notes.append(f"{el.refdes}: {Path(name).name} has a reference impedance of "
+                       f"{', '.join(f'{z:g}' for z in dict.fromkeys(z0))} Ω. That is used, and not the {typed:g} Ω of the part.")
+    s.measured.append(Measured(el.refdes, Path(name).name, network))
+    amps = [_port_current(s, el.refdes if count == 1 else f"{el.refdes} pin {n}", node, common) for n, node in enumerate(pins, 1)]
+    cache: dict[str, np.ndarray] = {}
+
+    def waves(freqs: np.ndarray) -> np.ndarray:
+        if cache.get("freqs") is not freqs:
+            cache.update(freqs=freqs, waves=network.at(freqs) * np.sqrt(np.divide.outer(z0, z0)))
+        return cache["waves"]
+
+    still = waves(np.zeros(1))[0].real
+    for i, row in enumerate(amps):
+        for j, (pin, amp) in enumerate(zip(pins, amps, strict=True)):
+            own = float(i == j)
+            s.add_varying(row, pin, lambda f, i=i, j=j, own=own: own - waves(f)[:, i, j])
+            s.add_varying(row, common, lambda f, i=i, j=j, own=own: waves(f)[:, i, j] - own)
+            s.add_varying(row, amp, lambda f, i=i, j=j, own=own: -z0[j] * (own + waves(f)[:, i, j]))
+            s.add_still(row, pin, own - still[i, j])
+            s.add_still(row, common, still[i, j] - own)
+            s.add_still(row, amp, -z0[j] * (own + still[i, j]))
+
+
+for _count in range(1, MOST_PORTS + 1):
+    part(f"sparam{_count}", ties=(tuple(range(1, _count + 2)),))(s_parameter_part)
 
 
 # -- semiconductors ------------------------------------------------------------------
