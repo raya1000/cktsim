@@ -1,6 +1,6 @@
 """``.globalq C 200 10Meg``: one Q, at one frequency, for every capacitor or every inductor of the design.
 
-It fills in the settings of the parts that have neither an ESR nor a Q of their own, so
+It fills in the settings of the parts that have neither an ESR, a Q nor a Touchstone file of their own, so
 :func:`cktsim.core.devices.parasitics` needs to know nothing about it. SPICE has no such line.
 """
 
@@ -45,7 +45,7 @@ def with_global_q(circuit: Circuit) -> Circuit:
 
     def filled(el: Element) -> Element:
         found, value = settings.get(part_type(el)), parse_value(el.props.get("value", ""))
-        if not found or any(el.props.get(key, "").strip() for key in ("esr", "q")) or value is not None and value <= 0:
+        if not found or any(el.props.get(key, "").strip() for key in ("esr", "q", "file")) or value is not None and value <= 0:
             return el
         return replace(el, props={**el.props, "q": found[0], "fq": found[1]})
 

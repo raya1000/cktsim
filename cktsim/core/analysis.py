@@ -17,7 +17,16 @@ from ..library import standard_pins
 from .blocks import expand, is_block
 from .dc import operating_point
 from .dc import sweep as sweep_dc
-from .devices import NETLIST_PARTS, SUBSTRATES, WITH_MODEL, couple_inductors, find_part, parasitics, part_type
+from .devices import (
+    NETLIST_PARTS,
+    SUBSTRATES,
+    WITH_MODEL,
+    couple_inductors,
+    find_part,
+    parasitics,
+    part_type,
+    touchstone_file,
+)
 from .errors import Cancelled, SimulationError
 from .global_q import with_global_q
 from .mna import GROUND as GROUND_ROW
@@ -236,20 +245,23 @@ def _notes(circuit: Circuit, system: System) -> list[str]:
                                    for p in system.planar if p.outside] + system.notes
 
 
-def _still_notes(system: System) -> list[str]:
+def _still_notes(system: System, only=None) -> list[str]:
     """Files of measured data seldom start at 0 Hz."""
-    return [f"{p.refdes}: {p.file} starts at {_hertz(p.network.freqs[0])}. At DC the real part of its first values is used, "
-            "which may be far from the truth." for p in system.measured if p.network.freqs[0] > 0]
+    return [f"{p.refdes}: {p.file} starts at {_hertz(p.span[0])}. Below that the part is taken as {p.below}." if p.below else
+            f"{p.refdes}: {p.file} starts at {_hertz(p.span[0])}. At DC the real part of its first values is used, "
+            "which may be far from the truth." for p in system.measured if p.span[0] > 0 and only in (None, p)]
 
 
 def _model_notes(system: System) -> list[str]:
     """What transient analysis makes of S-parameters."""
     notes = []
     for p in system.measured:
-        model, (low, high) = fit(p.network), p.network.freqs[[0, -1]]
-        where = f"below {_hertz(low)} and above {_hertz(high)}" if low else f"above {_hertz(high)}"
+        model, (low, high) = fit(p.network), p.span
+        where = f"below {_hertz(low)} and above {_hertz(high)}" if low and not p.below else f"above {_hertz(high)}"
         notes.append(f"{p.refdes}: transient analysis uses a model with {model.order} poles, within {max(model.error, 1e-6):.1g} of the "
                      f"S-parameters in {p.file}. It is a guess {where}.")
+        if p.below:
+            notes += _still_notes(system, p)
     return notes
 
 
@@ -423,7 +435,7 @@ def _transient(circuit: Circuit, span: TranSpan, step: float, folder: Path | Non
         if ignored:
             notes.append(f"The initial values of {', '.join(ignored)} were not used. Add uic to the end of the .tran line "
                          "to start from them.")
-    lossless = [e.refdes for e in circuit.elements if e.props.get("q", "").strip() and parasitics(e).loss]
+    lossless = [e.refdes for e in circuit.elements if e.props.get("q", "").strip() and not touchstone_file(e) and parasitics(e).loss]
     if lossless:
         notes.append(f"{', '.join(lossless)}: transient analysis leaves out the loss of a Q that has no frequency. "
                      "Type the frequency where the Q holds to include it.")
@@ -466,8 +478,14 @@ def _run(circuit: Circuit, sweep: ACSweep | None, wants_op: bool, folder: Path |
             results.notes.append(f"{', '.join(p.refdes for p in high)}: the microstrip formulas were made for frequencies "
                                  f"up to {min(p.highest for p in high) / 1e9:.3g} GHz at this height.")
         for p in system.measured:
-            low, high = p.network.freqs[[0, -1]]
-            if freqs[0] < low * (1 - 1e-9) or freqs[-1] > high * (1 + 1e-9):
+            low, high = p.span
+            if p.below:
+                if freqs[0] < low * (1 - 1e-9) and not (wants_op or system.devices):  # else it is said already
+                    results.notes += _still_notes(system, p)
+                if freqs[-1] > high * (1 + 1e-9):
+                    results.notes.append(f"{p.refdes}: {p.file} ends at {_hertz(high)}. Above that its last values are used, so the result "
+                                         "there is a guess.")
+            elif freqs[0] < low * (1 - 1e-9) or freqs[-1] > high * (1 + 1e-9):
                 results.notes.append(f"{p.refdes}: {p.file} covers {_hertz(low)} to {_hertz(high)}. Outside that range its first or last "
                                      "values are used, so the result there is a guess.")
         ports, problem = _numbered_ports(system)

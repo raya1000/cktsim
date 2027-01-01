@@ -11,7 +11,16 @@ from schemcap.core.netlist import Circuit
 from schemcap.core.values import parse_value
 
 from . import junctions
-from .devices import SUBSTRATES, junction_shapes, length, parasitics, part_type, planar_line, radial_stub
+from .devices import (
+    SUBSTRATES,
+    junction_shapes,
+    length,
+    parasitics,
+    part_type,
+    planar_line,
+    radial_stub,
+    touchstone_file,
+)
 from .errors import SimulationError
 from .global_q import WORD as GLOBAL_Q
 from .global_q import with_global_q
@@ -28,7 +37,8 @@ REACTIVE = ("capacitor", "capacitor_pol", "inductor")
 
 def _written(el) -> bool:
     """Whether the part needs other lines than its symbol has."""
-    return part_type(el) in PLANAR or part_type(el) in REACTIVE and any(el.props.get(k, "").strip() for k in ("esr", "esl", "q"))
+    return part_type(el) in PLANAR or part_type(el) in (*REACTIVE, "resistor") and any(
+        el.props.get(k, "").strip() for k in ("esr", "esl", "q", "file"))
 
 
 def _term(text: str) -> str:
@@ -107,6 +117,9 @@ def with_ideal_lines(circuit: Circuit) -> Circuit:
         if part_type(el) in SUBSTRATES:
             return "* {refdes}: a substrate. The parts that name it are worked out."
         try:
+            if touchstone_file(el):
+                return ("* {refdes}: SPICE cannot read its Touchstone file, so it has its plain value here.\n{refdes} {n1} {n2} {value}"
+                        + ("" if part_type(el) == "resistor" else "[ IC={ic}]"))
             if part_type(el) in REACTIVE:
                 return _with_parasitics(el, known[el.refdes])
             if part_type(el) in JUNCTIONS:

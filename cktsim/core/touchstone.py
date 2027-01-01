@@ -74,13 +74,28 @@ class Network:
         return out
 
 
+def ports_in(path: Path) -> int:
+    """From the end of the file's name, or else from what a version 2 file says. Without either it is taken as 2."""
+    if suffix := re.fullmatch(r"\.s(\d+)p", path.suffix.lower()):
+        return int(suffix[1])
+    try:
+        said = re.search(r"^\s*\[number of ports\]\s*(\d+)", path.read_text(encoding="utf-8-sig", errors="replace"), re.IGNORECASE | re.MULTILINE)
+    except OSError as exc:
+        raise _unreadable(path, exc) from exc
+    return int(said[1]) if said else 2
+
+
+def _unreadable(path: Path, exc: OSError) -> SimulationError:
+    return SimulationError(f"could not read the Touchstone file {path.absolute()}: {exc.strerror or exc}.")
+
+
 def read_network(path: Path, ports: int) -> Network:
     """The data of a part with that number of ports."""
     try:
         stat = path.stat()
         return _read(path, ports, stat.st_mtime_ns, stat.st_size)
     except OSError as exc:
-        raise SimulationError(f"could not read the Touchstone file {path.absolute()}: {exc.strerror or exc}.") from exc
+        raise _unreadable(path, exc) from exc
 
 
 @lru_cache(maxsize=16)

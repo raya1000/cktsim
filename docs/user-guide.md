@@ -379,7 +379,7 @@ Choose **Tools > Bill of Materials**. Each row has the quantity, the component's
 - **Sources, RF ports and printed lines are left out**, because they are not parts you buy. So are controlled sources, inductor couplings and substrates. Their references are named below the list. Tick the box above the list to include them.
 - **Parts inside blocks** are listed for each copy, such as `X2:R1`.
 - **A value that is an expression** is listed as its number. A parameter that a `.step` line changes has its first value.
-- **The value** is what the schematic shows beside the part. ESR, ESL and Q are not listed. A potentiometer has its total resistance.
+- **The value** is what the schematic shows beside the part. A part with a Touchstone file has the file's name too. ESR, ESL and Q are not listed. A potentiometer has its total resistance.
 
 ## Microstrip and stripline
 
@@ -462,6 +462,20 @@ Try `examples/s2p_amplifier.schx` for S-parameters and `examples/s2p_pulse.schx`
 - **Noise:** noise data in the file and the **Noise figure** setting are not used.
 - **In a block**, the file is looked for in the folder of the schematic that uses the block.
 - **An exported SPICE netlist** has a comment in the place of the part, because SPICE has no such part.
+
+### Resistors, inductors and capacitors from a file
+
+A resistor, inductor or capacitor can take its behavior from a `.s1p` or `.s2p` file, such as the ones that makers publish for their parts. Double-click the part and press **Choose File…** under **Touchstone file**. Clear the box to go back to the plain part. Without a file nothing changes. Try `examples/lowpass_from_files.schx`.
+
+- **The file replaces** the part's value, ESR, ESL and Q, and the initial current of an inductor. The value stays on the schematic as a label, and is used only where the next points say so.
+- **A `.s2p` file** has port 1 at pin 1, port 2 at pin 2, and ground as the reference of both. What the part has to ground in the file is therefore simulated too. To swap the ports, turn the part around.
+- **A `.s1p` file** is the part from pin 1 to pin 2.
+- **A `.s2p` file of a part that was measured from the line to ground** (shunt) is recognized. The part itself is taken from it and used between the two pins, and the Results tab says so.
+- **Below the file's first frequency** the kind of part says how it goes on, and the Results tab shows with what. A capacitor keeps its capacitance and blocks DC. An inductor keeps its inductance and becomes its resistance at DC. A resistor keeps its resistance. When the file starts too high to show the capacitance or inductance, the part's own value is used, so type the right one.
+- **Above its last frequency** the last values are used in AC analysis, as for S-parameter parts.
+- **Transient analysis** works as described below. The file of a large inductor needs several points around its self-resonance.
+- **An Inductor coupling (K)** cannot use an inductor with a file, and `.globalq` skips parts with a file.
+- **An exported SPICE netlist** has the plain value, with a comment that says so.
 
 ### S-parameter parts in transient analysis
 

@@ -378,7 +378,7 @@ def test_choosing_the_file(window, monkeypatch, tmp_path):
     assert parts[cid].props["file"] == "data/mine.s2p"
     assert window._prop_dialog.panel._fields["file"].text() == "data/mine.s2p"
     window._prop_dialog.close()
-    other = place_component(window.doc.schematic, window.library, "resistor", 600, 600)
+    other = place_component(window.doc.schematic, window.library, "diode", 600, 600)
     window.props.show_components([other.id])
     assert "file" not in window.props._fields
 

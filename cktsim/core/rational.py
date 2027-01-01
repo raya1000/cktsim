@@ -200,6 +200,8 @@ def _places(model: Rational, limit: float, top: float, exact: bool) -> np.ndarra
 def _limited(model: Rational, limit: float, top: float) -> Rational:
     """The model with residues changed until it amplifies by no more than the limit (Grivet-Talocia 2004)."""
     count, n = len(model.d), model.order
+    if not n:
+        return model  # only D is left, which is within the limit already
     wanted = limit * (1 - MARGIN)
     # the change is smallest in the sense of the energy of the impulse response
     weight = _gramian(model)

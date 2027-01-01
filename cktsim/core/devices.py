@@ -13,7 +13,8 @@ import cmath
 import math
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from itertools import combinations, pairwise
 from pathlib import Path
 
@@ -27,7 +28,8 @@ from .mna import GROUND, Port, System
 from .planar import LIGHT, Microstrip, Shape, Stripline, series_and_shunt
 from .rational import fit
 from .semiconductors import Bipolar, Diode, Geometry, Jfet, Mosfet, Switch, SwitchLaw
-from .touchstone import Network, read_network
+from .touchstone import Network, ports_in, read_network
+from .two_terminal import described
 from .waves import Constant, Exponential, FrequencyModulated, PiecewiseLinear, Sine, pulse
 
 
@@ -116,6 +118,9 @@ def _mutual(s: System, i: int, j: int, henries: float) -> None:
 # -- basic parts -----------------------------------------------------------------
 @part("resistor")
 def resistor(el: Element, s: System) -> None:
+    if touchstone_file(el):
+        _part_from_file(el, s, "R")
+        return
     _resistance(s, el, *nodes(el, s), number(el, "value"))
 
 
@@ -151,6 +156,9 @@ def parasitics(el: Element) -> Parasitics:
 
 @part("capacitor", "capacitor_pol", dc_ties=())
 def capacitor(el: Element, s: System) -> None:
+    if touchstone_file(el):
+        _part_from_file(el, s, "C")
+        return
     a, b = nodes(el, s)
     farads = number(el, "value")
     extra = parasitics(el)
@@ -173,6 +181,9 @@ def capacitor(el: Element, s: System) -> None:
 
 @part("inductor")
 def inductor(el: Element, s: System) -> None:
+    if touchstone_file(el):
+        _part_from_file(el, s, "L")
+        return
     henries, extra = number(el, "value"), parasitics(el)
     i = _inductance(s, el.refdes, *nodes(el, s), henries + extra.henries)
     if extra.ohms:
@@ -423,6 +434,10 @@ def couple_inductors(elements: list[Element], s: System) -> None:
             raise SimulationError(f"{el.refdes}: there is no inductor called {', '.join(missing)}.")
         if len(names) < 2 or len(set(names)) < len(names):
             raise SimulationError(f"{el.refdes}: name two or more different inductors, such as: L1 L2")
+        for name in names:
+            if touchstone_file(coils[name]):
+                raise SimulationError(f"{el.refdes}: {name} has a Touchstone file, which says nothing about its coupling to other coils. "
+                                      "Clear the file, or take it out of the coupling.")
         k = number(el, "k")
         for a, b in combinations(sorted(names), 2):
             if (a, b) in factors:
@@ -824,7 +839,24 @@ class Measured:
     """What the notes say about a part with a Touchstone file."""
     refdes: str
     file: str
-    network: Network
+    network: Network  # what is simulated
+    span: tuple[float, float]  # the file's frequencies
+    below: str = ""  # what the part is at lower ones, when that is known
+
+
+def touchstone_file(el: Element) -> str:
+    return el.props.get("file", "").strip().strip('"')
+
+
+def _network(el: Element, s: System, name: str, count: int) -> Network:
+    try:
+        return read_network(_path(s, name), count)
+    except SimulationError as exc:
+        raise SimulationError(f"{el.refdes}: {exc}") from exc
+
+
+def _path(s: System, name: str) -> Path:
+    return (s.folder / name.replace("\\", "/")).expanduser()
 
 
 def s_parameter_part(el: Element, s: System) -> None:
@@ -836,19 +868,64 @@ def s_parameter_part(el: Element, s: System) -> None:
     """
     *pins, common = nodes(el, s)
     count = len(pins)
-    name = el.props.get("file", "").strip().strip('"')
+    name = touchstone_file(el)
     if not name:
         raise SimulationError(f"{el.refdes}: choose its Touchstone file (.s{count}p).")
-    try:
-        network = read_network((s.folder / name.replace("\\", "/")).expanduser(), count)
-    except SimulationError as exc:
-        raise SimulationError(f"{el.refdes}: {exc}") from exc
+    network = _network(el, s, name, count)
     typed = positive(el, "z0") if el.props.get("z0", "").strip() else None
     z0 = np.array(network.z0 or [typed or 50.0] * count)
     if typed and np.any(z0 != typed):
         s.notes.append(f"{el.refdes}: {Path(name).name} has a reference impedance of "
                        f"{', '.join(f'{z:g}' for z in dict.fromkeys(z0))} Ω. That is used, and not the {typed:g} Ω of the part.")
-    s.measured.append(Measured(el.refdes, Path(name).name, network))
+    s.measured.append(Measured(el.refdes, Path(name).name, network, (network.freqs[0], network.freqs[-1])))
+    _waves(el, s, network, z0, pins, common)
+
+
+def _part_from_file(el: Element, s: System, kind: str) -> None:
+    """A resistor, inductor or capacitor with a Touchstone file, which :mod:`two_terminal` prepares: one port from pin 1 to pin 2, or a port at each pin against ground."""
+    name = touchstone_file(el)
+    try:
+        count = ports_in(_path(s, name))
+    except SimulationError as exc:
+        raise SimulationError(f"{el.refdes}: {exc}") from exc
+    if count not in (1, 2):
+        raise SimulationError(f"{el.refdes}: {Path(name).name} has the data of {count} ports. A part with two pins takes a .s1p or .s2p file.")
+    network = _network(el, s, name, count)
+    span = (network.freqs[0], network.freqs[-1])
+    if network.z0 is None:
+        network = _at_50_ohms(network)
+    found = described(network, kind, positive(el, "value") if kind != "R" else None)
+    file = Path(name).name
+    s.measured.append(Measured(el.refdes, file, found.network, span, found.below))
+    if found.to_ground:
+        s.notes.append(f"{el.refdes}: {file} was measured with the part from a line to ground. The part itself is taken from it, and is used "
+                       "between the two pins.")
+    unused = [label for key, label in (("esr", "ESR"), ("esl", "ESL"), ("q", "Q"), ("ic", "the initial current" if kind == "L" else ""))
+              if label and el.props.get(key, "").strip()]
+    if unused:
+        s.notes.append(f"{el.refdes}: {' and '.join(unused)} {'are' if len(unused) > 1 else 'is'} not used, because the part has a Touchstone file.")
+    a, b = nodes(el, s)
+    if found.farads:
+        inside = s.internal(f"{el.refdes} inside")
+        _capacitance(s, a, inside, found.farads)
+        charge = found.farads * number(el, "ic", 0.0)
+        s.start_charge[inside] = -charge
+        if a != GROUND:
+            s.start_charge[a] = s.start_charge.get(a, 0.0) + charge
+        a = inside
+    elif kind == "C" and number(el, "ic", 0.0):
+        s.notes.append(f"{el.refdes}: the initial voltage is not used, because the capacitance is part of the data in {file}.")
+    pins, common = ([a], b) if len(found.network.z0) == 1 else ([a, b], GROUND)
+    _waves(el, s, found.network, np.array(found.network.z0), pins, common)
+
+
+@lru_cache(maxsize=16)
+def _at_50_ohms(network: Network) -> Network:
+    return replace(network, z0=(50.0,) * network.values.shape[1])
+
+
+def _waves(el: Element, s: System, network: Network, z0: np.ndarray, pins: list[int], common: int) -> None:
+    count = len(pins)
     ends = [(node, common) for node in pins]
     amps = [_port_current(s, el.refdes if count == 1 else f"{el.refdes} pin {n}", node, common) for n, node in enumerate(pins, 1)]
     if s.in_time:
