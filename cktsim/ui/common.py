@@ -10,6 +10,7 @@ from schemcap.ui.items import JunctionItem, WirePreviewItem
 from .. import __date__, __version__
 
 APP_NAME = "Circuit Simulator"
+WINDOW_NAME = f"{APP_NAME} {__version__}"  # what title bars show after the file name
 ABOUT = (
     f"<b>{APP_NAME} (cktsim)</b><br>Revision {__version__}<br>Revision date: {__date__}"
     f"<br>Editor: schemcap {editor_version}"
