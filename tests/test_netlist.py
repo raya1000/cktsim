@@ -240,7 +240,7 @@ def test_operating_point_uses_dc_or_the_value_at_time_zero(tmp_path):
 
 @pytest.mark.parametrize("name", [p.stem for p in sorted(EXAMPLES.glob("*.schx"))
                                   if p.stem not in ("microstrip_feed", "microstrip_filter", "stripline_coupler",
-                                                     "s2p_amplifier", "s2p_pulse")])  # SPICE has no such parts
+                                                     "s2p_amplifier", "s2p_pulse", "lowpass_from_files")])  # SPICE has no such parts
 def test_an_exported_schematic_reads_back_the_same(lib, name):
     sch, _ = fileio.load(EXAMPLES / f"{name}.schx", lib)
     circuit = build_circuit(collected(sch, lib), lib)

@@ -148,7 +148,7 @@ def test_parts_in_schematics_made_before_get_the_settings(lib, example):
     symbols = [lib.get(c.symbol_id) for c in sch.components.values()]
     reactive = [s for s in symbols if s.base_id in ("capacitor", "capacitor_pol", "inductor")]
     assert reactive and not warnings
-    assert all([p.key for p in s.props] == ["value", "ic", "esr", "esl", "q", "fq"] and not s.is_kept_copy for s in reactive)
+    assert all([p.key for p in s.props] == ["value", "ic", "esr", "esl", "q", "fq", "file"] and not s.is_kept_copy for s in reactive)
 
 
 def test_typed_on_a_drawn_capacitor(qtbot, lib):

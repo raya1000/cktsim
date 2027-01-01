@@ -96,7 +96,7 @@ def _value(symbol: SymbolDef, props: dict[str, str]) -> tuple[str, tuple[str, ..
         if None not in halves:
             total = _with_unit(repr(sum(halves)), "Ω")
             return total, (total,)
-    shown = [(p, props.get(p.key, "").strip()) for p in symbol.props if p.show]
+    shown = [(p, props.get(p.key, "").strip()) for p in symbol.props if p.show or p.key == "file"]
     shown = [(p, text) for p, text in shown if text]
     texts, same = [], []
     for p, text in shown:

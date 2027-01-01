@@ -97,6 +97,10 @@ They can be shown on a Smith chart or in a table, and saved as a Touchstone file
 choose its `.sNp` file. It works in AC and transient analysis. Try
 `examples/s2p_amplifier.schx` and `examples/s2p_pulse.schx`.
 
+**Resistors, inductors and capacitors from a file.** Double-click one and choose its
+`.s1p` or `.s2p` file, such as a maker's, to simulate that in the place of the value. Try
+`examples/lowpass_from_files.schx`.
+
 **Markers and cursor.** Move the mouse over a plot to read its curves. Type a
 frequency, a time or a level such as `OUT=-3` in the boxes M1 to M6 to place
 markers, whose values are listed below the plots.
