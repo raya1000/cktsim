@@ -43,6 +43,27 @@ def test_the_table_holds_every_simulated_point(tabled):
         np.testing.assert_allclose(turn, s.curves[name] / abs(s.curves[name]), atol=1e-4)
 
 
+def test_the_number_format_of_the_table(tabled):
+    s = tabled
+    assert s.number_format.isVisible() and s.number_format.currentText() == "dB / angle"
+
+    def column(j):
+        model = s.numbers.model()
+        return np.array([float(model.index(i, j).data()) for i in range(len(s.x))])
+
+    s21 = s.curves["S21"]
+    s.number_format.setCurrentText("Magnitude / angle")
+    assert headings(s) == ["S11 (mag)", "∠S11 (deg)", "S21 (mag)", "∠S21 (deg)"]
+    np.testing.assert_allclose(column(2), abs(s21), rtol=6e-5)
+    s.number_format.setCurrentText("Real / imaginary")
+    assert headings(s) == ["S11 (real)", "S11 (imag)", "S21 (real)", "S21 (imag)"]
+    np.testing.assert_allclose(column(2), s21.real, rtol=6e-5)
+    np.testing.assert_allclose(column(3), s21.imag, rtol=6e-5)
+    assert s.window().simulate() and headings(s)[3] == "S21 (imag)"  # the choice stays
+    s.display.setCurrentText("Smith chart")
+    assert not s.number_format.isVisible()
+
+
 def test_the_table_scrolls_and_keeps_the_frequencies_in_view(tabled):
     s = tabled
     assert s.numbers.verticalScrollBar().maximum() > 0

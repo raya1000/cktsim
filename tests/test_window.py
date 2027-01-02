@@ -6,6 +6,7 @@ from schemcap.core.edits import place_component, set_properties
 from schemcap.core.model import Schematic
 
 from cktsim import __version__
+from cktsim.core.touchstone import parse_touchstone
 from cktsim.ui.main_window import SimulatorWindow
 from cktsim.ui.results import readable
 
@@ -172,6 +173,11 @@ def test_s_parameter_tab_and_touchstone(qtbot, lib, tmp_path, monkeypatch):
     data = np.loadtxt(path, comments=["!", "#"])
     s = win.results.results.s
     np.testing.assert_allclose(data[:, 3] + 1j * data[:, 4], s.values[:, 1, 0], rtol=1e-8)
+    for form, name in (("DB", "DB (dB / angle)"), ("MA", "MA (Magnitude / angle)")):
+        win.results.file_format.setCurrentText(name)
+        win.results.save_button.click()
+        assert f"# Hz S {form} R 50" in path.read_text()
+        np.testing.assert_allclose(parse_touchstone(path.read_text(), 2).values, s.values, rtol=1e-8)
 
 
 def test_readable_values():
