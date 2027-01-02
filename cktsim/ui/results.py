@@ -44,6 +44,7 @@ from .smith import SmithChart
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
 FLOOR = 1e-15  # -300 dB: keeps a zero on the plot
 MAX_LEGEND = 16  # lines; beyond that it would cover the plot, and the cursor names them
+NUMBER_FORMATS = {"dB / angle": "DB", "Magnitude / angle": "MA", "Real / imaginary": "RI"}  # with their Touchstone names
 
 
 def base(name: str) -> str:
@@ -311,6 +312,10 @@ class SParameterPlots(ResponsePlots):
         self.reflections: dict[str, tuple[int, float]] = {}  # curve -> its port and that port's impedance
         self.smith = SmithChart(self._move_marker)
         self.numbers = ResponseTable()
+        self.number_format = QComboBox()
+        self.number_format.addItems(list(NUMBER_FORMATS))
+        self.number_format.setToolTip("How the table shows each S-parameter")
+        self.number_format.currentIndexChanged.connect(self._fill_numbers)
         super().__init__("dB", "S21", parent)
         self._watch(self.smith)
         self.split.addWidget(self.smith)
@@ -325,6 +330,7 @@ class SParameterPlots(ResponsePlots):
         self.options = QHBoxLayout()
         self.options.addWidget(QLabel("Display:"))
         self.options.addWidget(self.display)
+        self.options.addWidget(self.number_format)
         self.options.addStretch(1)
         self.box.insertLayout(0, self.options)
         self._show_display()
@@ -334,6 +340,7 @@ class SParameterPlots(ResponsePlots):
         views = (self.left, self.right, self.smith, self.numbers)
         for view in views:
             view.setVisible(view in chosen)
+        self.number_format.setVisible(self.numbers in chosen)
         each = max(1, (self.split.width() - 140) // len(chosen))
         self.split.setSizes([140] + [each] * len(views))  # a hidden view takes no room
 
@@ -372,8 +379,19 @@ class SParameterPlots(ResponsePlots):
         names = self._reflected()
         traces = {name: smith.trace(self._pos, *(line.y for line in self.lines[name])) for name in names}
         self.smith.show_traces(traces, self.colors, [self.reflections[name][1] for name in names], self.stepped and len(names) <= MAX_LEGEND)
-        self.numbers.show_columns(self.x, [column for name, (size, phase) in self.lines.items() for column in (
-            Column(f"{name} ({self.unit})", size.y, ".3f"), Column(f"{phase.heading} (deg)", phase.y, ".2f"))])
+        self._fill_numbers()
+
+    def _fill_numbers(self, *_args) -> None:
+        form = NUMBER_FORMATS[self.number_format.currentText()]
+        columns = []
+        for name, (size, phase) in self.lines.items():
+            y = self.curves[name]
+            if form == "RI":
+                columns += [Column(f"{name} (real)", y.real, "#.5g"), Column(f"{name} (imag)", y.imag, "#.5g")]
+                continue
+            columns += [Column(f"{name} ({self.unit})", size.y, ".3f") if form == "DB" else Column(f"{name} (mag)", np.abs(y), "#.5g"),
+                        Column(f"{phase.heading} (deg)", phase.y, ".2f")]
+        self.numbers.show_columns(self.x, columns)
 
     def _position(self, plot, pos):
         return self.smith.position(pos) if plot is self.smith else super()._position(plot, pos)
@@ -501,7 +519,13 @@ class ResultsPanel(QWidget):
         self.s = SParameterPlots()
         self.save_button = QPushButton("Save Touchstone File…")
         self.save_button.clicked.connect(self.save_touchstone)
-        self.s.options.addWidget(self.save_button)
+        self.file_format = QComboBox()
+        for name, form in NUMBER_FORMATS.items():
+            self.file_format.addItem(f"{form} ({name})", form)
+        self.file_format.setCurrentIndex(self.file_format.findData("RI"))
+        self.file_format.setToolTip("How the Touchstone file holds each S-parameter")
+        for widget in (QLabel("File format:"), self.file_format, self.save_button):
+            self.s.options.addWidget(widget)
         self.dc = SweepPlots()
         self.op = QTableWidget(0, 3)
         self.op.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -599,7 +623,7 @@ class ResultsPanel(QWidget):
                 file = Path(path)
                 if label:
                     file = file.with_name(f"{file.stem}_{re.sub(r'[^A-Za-z0-9.=+-]+', '_', label)}{file.suffix or suffix}")
-                file.write_text(touchstone(s, f"{self.title} {label}".strip()), encoding="utf-8")
+                file.write_text(touchstone(s, f"{self.title} {label}".strip(), self.file_format.currentData()), encoding="utf-8")
         except (SimulationError, OSError) as exc:
             self.message.setText(f"Could not save the Touchstone file. {exc}")
         else:

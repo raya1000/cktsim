@@ -5,7 +5,7 @@ from schemcap.core.netlist import build_circuit
 
 from cktsim.core.analysis import simulate
 from cktsim.core.errors import SimulationError
-from cktsim.core.touchstone import touchstone
+from cktsim.core.touchstone import parse_touchstone, touchstone
 
 
 def port(n, net, z0="50", ref="0"):
@@ -69,3 +69,14 @@ def test_touchstone_layout(make):
     assert body[0].split()[0] == "1000000000" and len(body[0].split()) == 9 and len(body[1].split()) == 2
     with pytest.raises(SimulationError, match="different"):
         touchstone(run(make, [port(1, "a"), port(2, "a", "75")]).s)
+
+
+@pytest.mark.parametrize("form", ["DB", "MA", "RI"])
+def test_touchstone_number_formats(make, form):
+    s = run(make, [port(1, "a"), port(2, "b"), ("resistor", "R1", ["a", "b"], {"value": "50"}),
+                   ("capacitor", "C1", ["b", "0"], {"value": "10p"})], ".ac dec 3 1Meg 1G").s
+    text = touchstone(s, form=form)
+    assert f"# Hz S {form} R 50" in text
+    np.testing.assert_allclose(parse_touchstone(text, 2).values, s.values, rtol=1e-8)
+    s.values[0, 0, 1] = 0  # has no decibels
+    np.testing.assert_allclose(parse_touchstone(touchstone(s, form=form), 2).values, s.values, rtol=1e-8, atol=2e-15)

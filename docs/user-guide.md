@@ -146,7 +146,7 @@ Starting a new schematic, opening one or importing a design clears the results, 
 - **Transient:** tick the curves to show. Voltages and currents get a plot each. A source's current is positive when it flows into its + pin.
 - **AC:** magnitude in dB relative to 1 V, and phase.
 - **DC sweep:** voltages and currents against the swept source.
-- **S-parameters:** shown when the circuit has RF ports numbered 1, 2 and so on, with an `.ac` line. **Save Touchstone File** writes an `.sNp` file.
+- **S-parameters:** shown when the circuit has RF ports numbered 1, 2 and so on, with an `.ac` line. **Save Touchstone File** writes an `.sNp` file, in the **File format** chosen beside the button: DB (dB and angle), MA (magnitude and angle) or RI (real and imaginary part).
 - **Operating point:** every DC voltage, and each device's bias.
 
 Tick a node in the list beside the plots to show its curve, or untick it to hide it. **Display all** and **Display none** above the list tick or untick every node at once, including those inside subcircuits. Your choice is kept when you simulate again.
@@ -167,7 +167,8 @@ In the S-parameters tab, set **Display** to **Magnitude and Smith chart**, or to
 
 In the S-parameters tab, set **Display** to **Table** to read the numbers.
 
-- There is a row for each simulated frequency, and two columns for each ticked curve: the magnitude in dB and the phase in degrees. Tick or untick curves in the list to add or remove columns.
+- There is a row for each simulated frequency, and two columns for each ticked curve. Tick or untick curves in the list to add or remove columns.
+- The box beside **Display** sets what the two columns hold: **dB / angle**, **Magnitude / angle** or **Real / imaginary**. Angles are in degrees. This does not change the format of a saved Touchstone file, which has its own box.
 - The frequencies and the headings stay in view while you scroll.
 - The phase is the same as in the phase plot: it runs on past ±180° instead of jumping.
 - With `.step`, each value has its own columns.

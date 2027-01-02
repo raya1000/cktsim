@@ -1,4 +1,4 @@
 """Circuit simulator with a built-in schematic editor."""
 
-__version__ = "0.38.0"
-__date__ = "2027-01-01"
+__version__ = "0.39.0"
+__date__ = "2027-01-02"

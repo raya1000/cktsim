@@ -93,7 +93,8 @@ impedance or the impedance from the dimensions, and places the line with its
 substrate on the schematic.
 
 **S-parameters** appear when the circuit has RF ports, numbered 1, 2 and so on.
-They can be shown on a Smith chart or in a table, and saved as a Touchstone file.
+They can be shown on a Smith chart or in a table, and saved as a
+Touchstone file, with the numbers as dB and angle, magnitude and angle, or real and imaginary part.
 
 **Touchstone data in a circuit.** Place an **S-parameter** part with 1 to 8 ports and
 choose its `.sNp` file. It works in AC and transient analysis. Try
